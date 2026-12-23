@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "timing_points": [
+    {
+      "time_ms": 0.0,
+      "bpm": 130.0,
+      "time_signature": [4, 4],
+      "scroll_speed": 1.0
+    }
+  ],
+  "notes": [
+    { "id": 1, "lane": 0, "time_ms": 461.54, "note_type": { "type": "Tap" } },
+    { "id": 2, "lane": 6, "time_ms": 461.54, "note_type": { "type": "Tap" } },
+    { "id": 3, "lane": 1, "time_ms": 692.31, "note_type": { "type": "Tap" } },
+    { "id": 4, "lane": 5, "time_ms": 692.31, "note_type": { "type": "Tap" } },
+    { "id": 5, "lane": 2, "time_ms": 923.08, "note_type": { "type": "Tap" } },
+    { "id": 6, "lane": 4, "time_ms": 923.08, "note_type": { "type": "Tap" } },
+    { "id": 7, "lane": 3, "time_ms": 1153.85, "note_type": { "type": "Tap" } },
+    { "id": 8, "lane": 0, "time_ms": 1384.62, "note_type": { "type": "Hold", "duration_ms": 461.54 } },
+    { "id": 9, "lane": 6, "time_ms": 1384.62, "note_type": { "type": "Hold", "duration_ms": 461.54 } },
+    { "id": 10, "lane": 3, "time_ms": 1846.15, "note_type": { "type": "Tap" } },
+    { "id": 11, "lane": 1, "time_ms": 2076.92, "note_type": { "type": "Tap" } },
+    { "id": 12, "lane": 5, "time_ms": 2076.92, "note_type": { "type": "Tap" } },
+    { "id": 13, "lane": 2, "time_ms": 2307.69, "note_type": { "type": "Hold", "duration_ms": 923.08 } },
+    { "id": 14, "lane": 4, "time_ms": 2307.69, "note_type": { "type": "Hold", "duration_ms": 923.08 } },
+    { "id": 15, "lane": 3, "time_ms": 3230.77, "note_type": { "type": "Tap" } },
+    { "id": 16, "lane": 0, "time_ms": 3461.54, "note_type": { "type": "Tap" } },
+    { "id": 17, "lane": 6, "time_ms": 3461.54, "note_type": { "type": "Tap" } },
+    { "id": 18, "lane": 1, "time_ms": 3692.31, "note_type": { "type": "Tap" } },
+    { "id": 19, "lane": 5, "time_ms": 3923.08, "note_type": { "type": "Tap" } },
+    { "id": 20, "lane": 3, "time_ms": 4153.85, "note_type": { "type": "Hold", "duration_ms": 923.08 } },
+    { "id": 21, "lane": 0, "time_ms": 4615.38, "note_type": { "type": "Tap" } },
+    { "id": 22, "lane": 6, "time_ms": 4615.38, "note_type": { "type": "Tap" } },
+    { "id": 23, "lane": 1, "time_ms": 5076.92, "note_type": { "type": "Hold", "duration_ms": 461.54 } },
+    { "id": 24, "lane": 5, "time_ms": 5076.92, "note_type": { "type": "Hold", "duration_ms": 461.54 } },
+    { "id": 25, "lane": 2, "time_ms": 5538.46, "note_type": { "type": "Tap" } },
+    { "id": 26, "lane": 4, "time_ms": 5538.46, "note_type": { "type": "Tap" } },
+    { "id": 27, "lane": 3, "time_ms": 6000.00, "note_type": { "type": "Tap" } },
+    { "id": 28, "lane": 0, "time_ms": 6461.54, "note_type": { "type": "Hold", "duration_ms": 923.08 } },
+    { "id": 29, "lane": 6, "time_ms": 6461.54, "note_type": { "type": "Hold", "duration_ms": 923.08 } },
+    { "id": 30, "lane": 2, "time_ms": 7384.62, "note_type": { "type": "Tap" } },
+    { "id": 31, "lane": 4, "time_ms": 7384.62, "note_type": { "type": "Tap" } },
+    { "id": 32, "lane": 3, "time_ms": 7846.15, "note_type": { "type": "Tap" } },
+    { "id": 33, "lane": 1, "time_ms": 8307.69, "note_type": { "type": "Tap" } },
+    { "id": 34, "lane": 5, "time_ms": 8307.69, "note_type": { "type": "Tap" } },
+    { "id": 35, "lane": 3, "time_ms": 8769.23, "note_type": { "type": "Hold", "duration_ms": 461.54 } },
+    { "id": 36, "lane": 0, "time_ms": 9230.77, "note_type": { "type": "Tap" } },
+    { "id": 37, "lane": 6, "time_ms": 9230.77, "note_type": { "type": "Tap" } }
+  ]
+}

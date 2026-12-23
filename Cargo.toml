@@ -1,0 +1,88 @@
+[package]
+name = "emmg"
+version = "0.1.0"
+edition = "2021"
+authors = ["EMMG Team <team@example.com>"]
+license = "Apache-2.0"
+description = "Even More Music Games (EMMG) - High-performance modular rhythm game engine and in-app chart editor in Rust with GPUI"
+readme = "README.md"
+repository = "https://github.com/example/emmg"
+keywords = ["rhythm-game", "chart-editor", "gpui", "audio", "music"]
+categories = ["games", "multimedia::audio", "gui"]
+
+[lib]
+name = "emmg"
+path = "src/lib.rs"
+
+[dependencies]
+# -----------------------------------------------------------------------------
+# Core Serialization & Utilities (Always Available)
+# -----------------------------------------------------------------------------
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+thiserror = "2.0"
+anyhow = "1.0"
+log = "0.4"
+env_logger = "0.11"
+
+# -----------------------------------------------------------------------------
+# Concurrency & Real-Time Synchronization (MIT / Apache-2.0)
+# -----------------------------------------------------------------------------
+atomic_float = "1.1"
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+rtrb = "0.3"
+
+# -----------------------------------------------------------------------------
+# Audio Engine & Permissive Decoders (MIT / Apache-2.0 / BSD-3-Clause)
+# -----------------------------------------------------------------------------
+cpal = "0.15"
+hound = "3.5"
+minimp3 = "0.5"
+claxon = "0.4"
+lewton = "0.10"
+ogg = "0.9"
+
+# -----------------------------------------------------------------------------
+# Image & Native Assets (MIT / Apache-2.0)
+# -----------------------------------------------------------------------------
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rfd = "0.15"
+
+# -----------------------------------------------------------------------------
+# GPUI Native GUI (Apache-2.0)
+# -----------------------------------------------------------------------------
+gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+
+[dev-dependencies]
+tempfile = "3.17"
+approx = "0.5"
+cargo_metadata = "0.19"
+gpui = { version = "0.2.2", features = ["test-support"] }
+proptest = "1.6"
+
+# -----------------------------------------------------------------------------
+# Compilation Profiles
+# -----------------------------------------------------------------------------
+[profile.release]
+opt-level = 3          # Maximum optimizations for real-time audio and rendering
+lto = "thin"           # Thin LTO for cross-crate inlining with reasonable link times
+codegen-units = 1      # Single codegen unit allows LLVM broader optimization scope
+panic = "abort"        # Eliminates unwinding overhead, reducing binary size
+strip = true           # Strips debug symbols in production release
+overflow-checks = false
+
+[profile.dev]
+opt-level = 1          # Basic optimization prevents audio underruns in debug builds
+debug = true           # Keep full debug symbols for debugging
+overflow-checks = true # Enforce arithmetic sanity checks during development
+
+[profile.test]
+opt-level = 1          # Balance fast test execution with debuggability
+debug = true
+
+[profile.bench]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

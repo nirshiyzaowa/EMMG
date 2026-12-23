@@ -1,0 +1,30 @@
+# Rust / Cargo build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Testing, coverage, and mutation testing outputs
+/mutants.out/
+/mutants.out.old/
+*.profraw
+*.profdata
+lcov.info
+/coverage/
+
+# macOS system files
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Editor and IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs and local environment files
+*.log
+.env
+.env.local

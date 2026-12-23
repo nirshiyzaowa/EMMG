@@ -1,0 +1,26 @@
+[package]
+id = "sample_song"
+name = "EMMG Sample Pack"
+version = "1.0.0"
+author = "EMMG Sound Team"
+description = "Built-in sample song and charts for Even More Music Games."
+
+[[songs]]
+id = "cyber_groove"
+title = "Cyber Groove"
+artist = "EMMG Sound Team"
+source = "Even More Music Games Original"
+bpm = 130.0
+audio = "audio.wav"
+jacket = "jacket.png"
+preview_start_ms = 1846.15
+preview_duration_ms = 7384.61
+
+[[charts]]
+id = "4k_normal"
+song = "cyber_groove"
+file = "chart_4k.json"
+charter = "EMMG Master"
+difficulty_name = "Normal"
+difficulty_level = 6
+mode = "4K"

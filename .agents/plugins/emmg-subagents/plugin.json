@@ -1,0 +1,11 @@
+{
+  "name": "emmg-subagents",
+  "displayName": "EMMG Subagents",
+  "version": "1.0.0",
+  "description": "Lightweight project-specific subagents (reviewer, challenger, auditor, test-writer) and auto-invocation policy for Even More Music Games (EMMG) without heavy teamwork orchestration.",
+  "suggestedPrompts": [
+    "Review my recent changes across EMMG modules for architecture and contract compliance",
+    "Run adversarial edge-case tests against the latest audio or editor changes",
+    "Audit Cargo.toml dependencies, Apache-2.0 compliance, and quality gates"
+  ]
+}

@@ -1,0 +1,318 @@
+{
+  "schema_version": "1.0.0",
+  "timing_points": [
+    {
+      "time_ms": 105.078125,
+      "bpm": 85.0,
+      "time_signature": [
+        4,
+        4
+      ],
+      "scroll_speed": 1.0
+    },
+    {
+      "time_ms": 19860.13286564952,
+      "bpm": 82.0,
+      "time_signature": [
+        4,
+        4
+      ],
+      "scroll_speed": 1.0
+    },
+    {
+      "time_ms": 22788.52642033702,
+      "bpm": 85.0,
+      "time_signature": [
+        4,
+        4
+      ],
+      "scroll_speed": 1.0
+    },
+    {
+      "time_ms": 130091.7292278315,
+      "bpm": 77.0,
+      "time_signature": [
+        4,
+        4
+      ],
+      "scroll_speed": 1.0
+    }
+  ],
+  "notes": [
+    {
+      "id": 27,
+      "lane": 0,
+      "time_ms": 105.078125,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1411.764705882353
+      }
+    },
+    {
+      "id": 29,
+      "lane": 3,
+      "time_ms": 1516.842830882353,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1411.764705882353
+      }
+    },
+    {
+      "id": 30,
+      "lane": 1,
+      "time_ms": 2222.7251838235293,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 31,
+      "lane": 2,
+      "time_ms": 2928.607536764706,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 32,
+      "lane": 0,
+      "time_ms": 2928.607536764706,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 33,
+      "lane": 1,
+      "time_ms": 3634.4898897058824,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 35,
+      "lane": 3,
+      "time_ms": 4340.372242647059,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 36,
+      "lane": 1,
+      "time_ms": 4340.372242647059,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 38,
+      "lane": 0,
+      "time_ms": 5046.254595588235,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 2117.6470588235297
+      }
+    },
+    {
+      "id": 42,
+      "lane": 3,
+      "time_ms": 5752.136948529412,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 43,
+      "lane": 3,
+      "time_ms": 6458.019301470588,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 44,
+      "lane": 2,
+      "time_ms": 6810.960477941177,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 45,
+      "lane": 1,
+      "time_ms": 7163.901654411765,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 705.8823529411766
+      }
+    },
+    {
+      "id": 46,
+      "lane": 2,
+      "time_ms": 8222.72518382353,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1764.7058823529403
+      }
+    },
+    {
+      "id": 47,
+      "lane": 3,
+      "time_ms": 8575.666360294117,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 48,
+      "lane": 0,
+      "time_ms": 9987.43106617647,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 50,
+      "lane": 1,
+      "time_ms": 10340.37224264706,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 49,
+      "lane": 3,
+      "time_ms": 11046.254595588236,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 51,
+      "lane": 0,
+      "time_ms": 11399.195772058823,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1411.7647058823532
+      }
+    },
+    {
+      "id": 52,
+      "lane": 3,
+      "time_ms": 12810.960477941177,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1411.7647058823532
+      }
+    },
+    {
+      "id": 53,
+      "lane": 1,
+      "time_ms": 13516.842830882353,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 54,
+      "lane": 0,
+      "time_ms": 14222.72518382353,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 55,
+      "lane": 2,
+      "time_ms": 14222.72518382353,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 57,
+      "lane": 1,
+      "time_ms": 14928.607536764706,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 58,
+      "lane": 1,
+      "time_ms": 15634.489889705883,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 59,
+      "lane": 3,
+      "time_ms": 15634.489889705883,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 60,
+      "lane": 2,
+      "time_ms": 16340.37224264706,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 2117.647058823528
+      }
+    },
+    {
+      "id": 61,
+      "lane": 1,
+      "time_ms": 17046.254595588234,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 67,
+      "lane": 0,
+      "time_ms": 18458.019301470587,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1412.117796432478
+      }
+    },
+    {
+      "id": 68,
+      "lane": 3,
+      "time_ms": 19163.901654411766,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 69,
+      "lane": 3,
+      "time_ms": 19693.313419117647,
+      "note_type": {
+        "type": "Tap"
+      }
+    },
+    {
+      "id": 70,
+      "lane": 1,
+      "time_ms": 19870.137097903065,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 2926.5313878506095
+      }
+    },
+    {
+      "id": 71,
+      "lane": 2,
+      "time_ms": 21333.551732049407,
+      "note_type": {
+        "type": "Hold",
+        "duration_ms": 1463.1167537042675
+      }
+    }
+  ]
+}

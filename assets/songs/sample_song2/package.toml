@@ -1,0 +1,15 @@
+[package]
+id = "sample_song2"
+name = "EMMG Sample Pack"
+version = "1.0.0"
+author = "EMMG Sound Team"
+description = "Built-in sample song and charts for Even More Music Games."
+
+[[charts]]
+id = "7k_expert"
+song = "sample_song/cyber_groove"
+file = "chart_7k.json"
+charter = "EMMG Master"
+difficulty_name = "Expert"
+difficulty_level = 14
+mode = "7K"

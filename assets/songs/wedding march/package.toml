@@ -1,0 +1,26 @@
+[package]
+id = "wedding_march"
+name = "Wedding March Pack"
+version = "1.0.0"
+author = "EMMG Sound Team"
+description = "Wedding March song and charts."
+
+[[songs]]
+id = "wedding_march"
+title = "Wedding March"
+artist = "Felix Mendelssohn"
+source = "Oto Logic"
+bpm = 85.0
+audio = "audio.wav"
+jacket = "jacket.png"
+preview_start_ms = 1846.15
+preview_duration_ms = 7384.61
+
+[[charts]]
+id = "4k_normal"
+song = "wedding_march"
+file = "chart_4k.json"
+charter = "EMMG Master"
+difficulty_name = "Normal"
+difficulty_level = 6
+mode = "4K"
