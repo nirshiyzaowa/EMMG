@@ -42,3 +42,9 @@ cargo test -- --nocapture
 
 - When modifying module boundaries, public interfaces, dependencies, or directory layout, update both `PROJECT.md` and `.agents/skills/emmg-project-structure/SKILL.md` to stay accurate.
 - Refer to `.agents/skills/emmg-project-structure/SKILL.md` before editing unfamiliar modules to understand existing contracts and test suite conventions.
+
+## 5. Git Workflow & Branching (Strict)
+
+- **Always work on a dedicated branch**: Whenever the user requests a task that modifies files (features, bug fixes, refactors, docs, chores, etc.), create and switch to a new descriptive branch before making any edits (e.g., `feat/<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`, `refactor/<topic>`).
+- **Never commit or edit directly on `main`**: Unless the user explicitly instructs otherwise, check `git status` and `git branch` first, and branch off from `main` (or the current clean base branch) for each new request. Purely read-only questions or investigations that do not modify files do not require a new branch.
+- **Safe Git operations**: Keep commits focused with clear messages. Do NOT force-push, reset hard, or merge/push to `main` without explicit user confirmation.
