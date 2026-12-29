@@ -119,15 +119,18 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 ├── AGENTS.md                   # Project operational rules and engineering constraints
 ├── Cargo.toml                  # Unified crate Cargo manifest
 ├── Cargo.lock                  # Locked dependency versions
+├── build.rs                    # Windows icon & executable metadata resource embedding (winresource)
 ├── LICENSE                     # Apache-2.0 License file
 ├── about.toml                  # cargo-about accepted permissive licenses config
 ├── about.hbs                   # cargo-about HTML template
 ├── license.html                # Generated third-party license report
 ├── PROJECT.md                  # Project architecture & master milestone record
 ├── .agents/                    # Project customizations (skills/, plugins/emmg-subagents/)
-├── assets/                     # Sample songs, audio files, jacket images, hitsounds, macOS icon
+├── assets/                     # Sample songs, audio files, jacket images, hitsounds, platform icons
 │   ├── macos/
 │   │   └── AppIcon.png         # Source icon image used to build AppIcon.icns
+│   ├── windows/
+│   │   └── AppIcon.ico         # Multi-resolution Windows icon embedded as resource ID 1
 │   ├── songs/                  # Package directories (each with package.toml)
 │   │   ├── sample_song/
 │   │   │   ├── package.toml    # Package metadata, songs & charts manifest

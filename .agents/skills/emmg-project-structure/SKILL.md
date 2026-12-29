@@ -25,13 +25,15 @@ EMMG/
 ├── AGENTS.md               # Project operational rules and engineering constraints
 ├── Cargo.toml              # Single-crate manifest with all dependencies
 ├── Cargo.lock
+├── build.rs                # Windows icon & executable metadata resource embedding (winresource)
 ├── LICENSE                 # Apache-2.0
 ├── about.toml              # cargo-about accepted permissive licenses config
 ├── about.hbs               # cargo-about HTML template
 ├── license.html            # Generated third-party license report
 ├── PROJECT.md              # Architecture, milestones, feature inventory
-├── assets/                 # Runtime assets (songs, sounds, macOS app icon)
+├── assets/                 # Runtime assets (songs, sounds, platform app icons)
 │   ├── macos/              # macOS bundle icon source (AppIcon.png)
+│   ├── windows/            # Multi-resolution Windows icon (AppIcon.ico, embedded as resource ID 1)
 │   ├── songs/              # Song/chart packages (package.toml, charts, audio, jacket)
 │   └── sounds/             # Hitsound SFX files (clap.wav, hold_tick.wav, tap.wav)
 ├── scripts/                # Helper scripts (build_macos_app.sh, coverage.sh, mutants.sh)
