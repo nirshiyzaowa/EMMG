@@ -1,5 +1,8 @@
 //! Even More Music Games (EMMG) - Application Binary Entry Point.
 
+// Hide the Windows console window when launching `emmg.exe`.
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 use log::{error, info};
 use std::path::{Path, PathBuf};
 
