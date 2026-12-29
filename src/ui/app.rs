@@ -53,6 +53,8 @@ pub enum Screen {
 pub struct AppRouter {
     pub current_screen: Screen,
     pub settings: SettingsConfig,
+    /// Optional path where user settings are persisted (`None` in isolated tests).
+    pub settings_path: Option<PathBuf>,
     pub catalog: PackageCatalog,
     pub songs: Vec<SongLibraryEntry>,
     pub songs_root: PathBuf,
@@ -63,21 +65,39 @@ pub struct AppRouter {
 }
 
 impl AppRouter {
-    /// Initializes application router at the Title screen.
+    /// Initializes application router at the Title screen without disk-backed settings persistence.
     pub fn new(songs_root: &Path) -> Self {
-        let settings = SettingsConfig::default();
+        Self::with_settings_path(songs_root, None)
+    }
+
+    /// Initializes application router at the Title screen, optionally loading and persisting settings
+    /// from `settings_path`.
+    pub fn with_settings_path(songs_root: &Path, settings_path: Option<PathBuf>) -> Self {
+        let settings = settings_path
+            .as_deref()
+            .map(SettingsConfig::load_or_default)
+            .unwrap_or_default();
         let catalog = LibraryScanner::scan_catalog(songs_root);
         let songs = LibraryScanner::entries_from_catalog(&catalog);
 
         Self {
             current_screen: Screen::Title,
             settings,
+            settings_path,
             catalog,
             songs,
             songs_root: songs_root.to_path_buf(),
             title_menu_index: 0,
             settings_overlay: None,
         }
+    }
+
+    /// Persists the current settings to `settings_path` if configured.
+    pub fn save_settings(&self) -> std::io::Result<()> {
+        if let Some(ref path) = self.settings_path {
+            self.settings.save_to_file(path)?;
+        }
+        Ok(())
     }
 
     /// Rescans the package catalog and refreshes the playable chart list.
@@ -165,6 +185,13 @@ impl AppRouter {
     pub fn close_settings_overlay(&mut self) {
         if let Some(ref overlay) = self.settings_overlay {
             self.settings = overlay.config.clone();
+            if let Err(err) = self.save_settings() {
+                log::warn!(
+                    "Failed to save settings to {:?}: {}",
+                    self.settings_path,
+                    err
+                );
+            }
         }
         self.settings_overlay = None;
     }
@@ -203,7 +230,15 @@ impl Focusable for AppView {
 
 impl AppView {
     pub fn new(songs_dir: PathBuf, cx: &mut Context<Self>) -> Self {
-        let router = AppRouter::new(&songs_dir);
+        Self::new_with_settings(songs_dir, None, cx)
+    }
+
+    pub fn new_with_settings(
+        songs_dir: PathBuf,
+        settings_path: Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let router = AppRouter::with_settings_path(&songs_dir, settings_path);
         let audio_engine = AudioEngine::new();
         let focus_handle = cx.focus_handle();
 
@@ -3147,11 +3182,21 @@ fn render_settings_overlay(screen: &SettingsScreen, cx: &mut Context<AppView>) -
 
 /// Launches the GPUI application window starting at Title screen.
 pub fn run_app(songs_dir: PathBuf) {
-    run_app_with_editor(songs_dir, None);
+    run_app_with_settings(songs_dir, None, None);
 }
 
 /// Launches the GPUI application window, optionally opening directly into the DAW editor.
 pub fn run_app_with_editor(songs_dir: PathBuf, initial_editor_chart: Option<PathBuf>) {
+    run_app_with_settings(songs_dir, None, initial_editor_chart);
+}
+
+/// Launches the GPUI application window with explicit songs directory, optional settings file path,
+/// and optional initial editor chart.
+pub fn run_app_with_settings(
+    songs_dir: PathBuf,
+    settings_path: Option<PathBuf>,
+    initial_editor_chart: Option<PathBuf>,
+) {
     gpui::Application::new().run(move |cx: &mut gpui::App| {
         let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1280.0), gpui::px(800.0)), cx);
         let window_options = gpui::WindowOptions {
@@ -3167,7 +3212,7 @@ pub fn run_app_with_editor(songs_dir: PathBuf, initial_editor_chart: Option<Path
 
         let window = cx
             .open_window(window_options, |_, cx| {
-                cx.new(|cx| AppView::new(songs_dir.clone(), cx))
+                cx.new(|cx| AppView::new_with_settings(songs_dir.clone(), settings_path.clone(), cx))
             })
             .expect("Failed to open GPUI window");
 
@@ -3278,5 +3323,51 @@ mod tests {
         assert_eq!(cfg.user_global_offset_ms, 25.0);
         assert_eq!(cfg.song_offset_ms, 15.0);
         assert_eq!(cfg.visual_offset_ms, -10.0);
+    }
+
+    #[test]
+    fn test_app_router_persists_and_reloads_settings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let songs_dir = tmp.path().join("songs");
+        let settings_path = tmp.path().join("nested").join("settings.json");
+
+        // Initial launch with non-existent settings file falls back to defaults.
+        let mut router = AppRouter::with_settings_path(&songs_dir, Some(settings_path.clone()));
+        assert_eq!(router.settings, SettingsConfig::default());
+        assert!(!settings_path.exists());
+
+        // Modify settings via overlay and close -> persists to disk automatically.
+        router.open_settings_overlay();
+        if let Some(ref mut overlay) = router.settings_overlay {
+            overlay.config.hi_speed = 3.5;
+            overlay.config.master_volume = 0.65;
+            overlay.config.global_audio_offset_ms = -12.5;
+            overlay.config.key_bindings_4k = vec![
+                "Z".to_string(),
+                "X".to_string(),
+                ".".to_string(),
+                "/".to_string(),
+            ];
+        }
+        router.close_settings_overlay();
+        assert!(settings_path.is_file());
+
+        // Subsequent launch reloads the persisted settings.
+        let reloaded = AppRouter::with_settings_path(&songs_dir, Some(settings_path.clone()));
+        assert_eq!(reloaded.settings.hi_speed, 3.5);
+        assert_eq!(reloaded.settings.master_volume, 0.65);
+        assert_eq!(reloaded.settings.global_audio_offset_ms, -12.5);
+        assert_eq!(reloaded.settings.key_bindings_4k, vec!["Z", "X", ".", "/"]);
+    }
+
+    #[test]
+    fn test_app_router_corrupted_settings_falls_back_to_default() {
+        let tmp = tempfile::tempdir().unwrap();
+        let songs_dir = tmp.path().join("songs");
+        let settings_path = tmp.path().join("settings.json");
+        std::fs::write(&settings_path, "{ not valid json").unwrap();
+
+        let router = AppRouter::with_settings_path(&songs_dir, Some(settings_path));
+        assert_eq!(router.settings, SettingsConfig::default());
     }
 }

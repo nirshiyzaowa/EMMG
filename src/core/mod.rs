@@ -4,6 +4,7 @@ pub mod chart;
 pub mod judgment;
 pub mod mode;
 pub mod package;
+pub mod paths;
 pub mod scoring;
 pub mod timing;
 
@@ -16,6 +17,12 @@ pub use package::{
     ChartManifestEntry, ContentId, LoadedPackage, PackageCatalog, PackageDiagnostic, PackageError,
     PackageManifest, PackageMetadata, ResolvedChart, ResolvedSong, SongManifestEntry,
     PACKAGE_MANIFEST_FILENAME,
+};
+
+// Re-export path resolution types
+pub use paths::{
+    find_dev_assets_dir, resolve_app_data_dir, AppPaths, PathEnv, Platform, APP_DIR_NAME,
+    SETTINGS_FILENAME, SONGS_DIR_NAME,
 };
 
 // Re-export timing types
