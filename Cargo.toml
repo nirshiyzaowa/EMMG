@@ -2,7 +2,7 @@
 name = "emmg"
 version = "0.1.0"
 edition = "2021"
-authors = ["EMMG Team <team@example.com>"]
+authors = ["Ryo Nishizawa"]
 license = "Apache-2.0"
 description = "Even More Music Games (EMMG) - High-performance modular rhythm game engine and in-app chart editor in Rust with GPUI"
 readme = "README.md"
