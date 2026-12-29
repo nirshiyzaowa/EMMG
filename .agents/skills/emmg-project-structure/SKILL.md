@@ -84,12 +84,13 @@ Foundation layer: all chart data, timing math, hit judgment, and scoring logic.
 |------|---------------|
 | `chart.rs` | JSON chart schema (`Chart`, `Note`, `TimingPoint`, `SoundCue`) and serde logic |
 | `package.rs` | `package.toml` manifest (`PackageManifest`), `ContentId` (`<package_id>/<item_id>`), and 2-pass cross-package `PackageCatalog` loader |
+| `paths.rs` | Cross-platform OS application data directory (`AppPaths`, `Platform`, `PathEnv`) for songs (`assets/songs` in dev, `<data_dir>/songs` in release) and `settings.json` |
 | `timing.rs` | `TimingPoint`, piecewise-linear `beat_to_ms` / `ms_to_beat` converters |
 | `judgment.rs` | `JudgmentWindow` (Marvelous +/-22.5ms ... Miss), `HitJudgment` evaluation |
 | `scoring.rs` | 1,000,000-point max score (900k base + 100k combo), accuracy %, `Grade` (SS...F) |
 | `mode.rs` | Modular traits: `GameMode`, `GameState`, `Playfield` |
 
-**Key types exported**: `Chart`, `Note`, `TimingPoint`, `JudgmentWindow`, `HitJudgment`, `ScoreState`, `GameMode`, `PackageManifest`, `PackageCatalog`, `ContentId`, `ResolvedSong`, `ResolvedChart`
+**Key types exported**: `Chart`, `Note`, `TimingPoint`, `JudgmentWindow`, `HitJudgment`, `ScoreState`, `GameMode`, `PackageManifest`, `PackageCatalog`, `ContentId`, `ResolvedSong`, `ResolvedChart`, `AppPaths`
 
 ---
 
@@ -150,7 +151,7 @@ GPUI-based presentation layer. All screen routing, pure-Rust screen models, and 
 
 | File/Dir | Responsibility |
 |----------|---------------|
-| `app.rs` | `AppRouter` (`goto_editor`, `goto_editor_with_song`), `AppView`, `EditorReturnContext` (preserving edited chart + `UndoStack` + `AudioBuffer` across Test Play), GPUI window setup (`run_app`, `run_app_with_editor`), audio/hitsound wiring |
+| `app.rs` | `AppRouter` (`goto_editor`, `goto_editor_with_song`, `with_settings_path`), `AppView`, `EditorReturnContext` (preserving edited chart + `UndoStack` + `AudioBuffer` across Test Play), GPUI window setup (`run_app`, `run_app_with_editor`, `run_app_with_settings`), audio/hitsound wiring |
 | `canvas.rs` | High-framerate GPU-accelerated note highway canvas renderer (`HighwayLayout`) |
 | `editor_view.rs` | Simplified 5-region DAW-style editor GPUI view (`render_editor`, `handle_editor_key_down`, `PendingEditorAction`): Header Transport Bar, Left Tool Rail, Timeline Sub-bar, Beat Ruler + Waveform + 4K/7K Lane Canvas, Collapsible Scrollable Inspector, Status Bar, Unsaved Changes modal, and `rfd` Open/Save/Save As dialogs |
 | `screens/song_select.rs` | Song carousel, jacket art, difficulty selector, audio preview (`SongSelectScreen`, `SongLibraryEntry`, `LibraryScanner`, `SongPreviewController`, `resolve_preview_region`) |
@@ -192,7 +193,7 @@ y = receptor_y - (note.time_ms - current_time_ms) * scroll_speed_px_per_ms
 ### `engine` & `editor` <-> `ui`
 - `AppRouter` manages active `Screen` variant (`goto_editor_with_song`, `EditorReturnContext` for test-play roundtrip)
 - `EditorScreen` (`screens/editor.rs`) + `editor_view.rs` provide the pure-Rust DAW model and 5-region GPUI view
-- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` for direct DAW editor launch; when launched from a macOS `.app` bundle, resolves external songs from `~/Documents/EMMG/songs` (auto-created if absent) instead of `cwd/assets/songs`
+- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` for direct DAW editor launch; dev builds (`cfg!(debug_assertions)`) resolve songs from `cwd/assets/songs`, while release builds use the OS application data directory (`~/Library/Application Support/EMMG/songs` on macOS, `%APPDATA%\EMMG\songs` on Windows, `$XDG_DATA_HOME/EMMG/songs` or `~/.local/share/EMMG/songs` on Linux, auto-created empty if absent). User settings are always persisted to `<app_data_dir>/settings.json`.
 - Rendering driven by `window.request_animation_frame()` in GPUI
 
 ---

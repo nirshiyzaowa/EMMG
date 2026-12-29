@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// Global user settings and preferences.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SettingsConfig {
     pub key_bindings_4k: Vec<String>,
     pub key_bindings_7k: Vec<String>,
@@ -46,8 +47,13 @@ impl Default for SettingsConfig {
 }
 
 impl SettingsConfig {
-    /// Saves settings configuration to a JSON file.
+    /// Saves settings configuration to a JSON file, creating parent directories if needed.
     pub fn save_to_file(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         std::fs::write(path, json)
@@ -58,6 +64,23 @@ impl SettingsConfig {
         let content = std::fs::read_to_string(path)?;
         serde_json::from_str(&content)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    }
+
+    /// Loads settings configuration from a JSON file, falling back to defaults if the file does not
+    /// exist or cannot be parsed.
+    pub fn load_or_default(path: &Path) -> Self {
+        match Self::load_from_file(path) {
+            Ok(config) => config,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(err) => {
+                log::warn!(
+                    "Failed to load settings from {:?} ({}); using defaults",
+                    path,
+                    err
+                );
+                Self::default()
+            }
+        }
     }
 
     /// Validates key bindings for duplicates.

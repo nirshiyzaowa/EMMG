@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use emmg::audio::buffer::AudioBuffer;
 use emmg::audio::hitsounds::{decode_embedded_hitsound, EMBEDDED_HITSOUNDS};
 use emmg::core::package::PackageCatalog;
-use emmg::ui::app::{run_app, run_app_with_editor};
+use emmg::core::paths::AppPaths;
+use emmg::ui::app::run_app_with_settings;
 
 fn main() {
     // Initialize logging
@@ -25,26 +26,23 @@ fn main() {
         .iter()
         .any(|arg| arg == "--headless" || arg == "--verify" || arg == "--test-assets");
 
-    // Locate songs directory (.app bundle uses ~/Documents/EMMG/songs; otherwise cwd/assets/songs)
-    let exe_path = std::env::current_exe().ok();
-    let home_dir = std::env::var_os("HOME")
-        .filter(|h| !h.is_empty())
-        .map(PathBuf::from);
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let (songs_dir, from_app_bundle) =
-        resolve_songs_dir(exe_path.as_deref(), home_dir.as_deref(), &cwd);
-
-    if from_app_bundle {
-        if let Err(err) = std::fs::create_dir_all(&songs_dir) {
-            log::warn!(
-                "Failed to create songs directory {:?}: {}",
-                songs_dir,
-                err
-            );
-        }
+    // Resolve application data directory, songs directory, and settings path.
+    // Dev builds use local `assets/songs`; release builds use the OS application data directory.
+    let app_paths = AppPaths::resolve_current();
+    if let Err(err) = app_paths.ensure_directories() {
+        log::warn!(
+            "Failed to create application directories under {:?}: {}",
+            app_paths.data_dir,
+            err
+        );
     }
 
-    info!("Songs directory: {:?}", songs_dir);
+    info!("App data directory: {:?}", app_paths.data_dir);
+    info!("Songs directory: {:?}", app_paths.songs_dir);
+    info!("Settings path: {:?}", app_paths.settings_path);
+
+    let songs_dir = app_paths.songs_dir;
+    let settings_path = app_paths.settings_path;
 
     if is_headless {
         info!("Running in headless verification mode...");
@@ -96,71 +94,10 @@ fn main() {
     };
 
     // Launch GPUI native application window
-    if let Some(chart_path) = initial_editor_chart {
+    if let Some(ref chart_path) = initial_editor_chart {
         info!("Launching directly into DAW editor with {:?}", chart_path);
-        run_app_with_editor(songs_dir, Some(chart_path));
-    } else {
-        run_app(songs_dir);
     }
-}
-
-/// Returns `true` if `exe_path` resides inside a macOS `.app` bundle
-/// (`<AppName>.app/Contents/MacOS/<binary>`).
-fn is_launched_from_macos_app_bundle(exe_path: &Path) -> bool {
-    let macos_dir = match exe_path.parent() {
-        Some(p) if p.file_name().and_then(|n| n.to_str()) == Some("MacOS") => p,
-        _ => return false,
-    };
-    let contents_dir = match macos_dir.parent() {
-        Some(p) if p.file_name().and_then(|n| n.to_str()) == Some("Contents") => p,
-        _ => return false,
-    };
-    match contents_dir.parent() {
-        Some(bundle_dir) => bundle_dir
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("app")),
-        None => false,
-    }
-}
-
-/// Returns the default external songs directory for the macOS `.app` bundle
-/// (`~/Documents/EMMG/songs`).
-fn macos_app_songs_dir(home_dir: &Path) -> PathBuf {
-    home_dir.join("Documents").join("EMMG").join("songs")
-}
-
-/// Resolves the songs directory and whether the process was launched from a macOS `.app` bundle.
-///
-/// When launched from a `.app` bundle, uses `~/Documents/EMMG/songs`.
-/// Otherwise, preserves the development behavior of resolving `cwd/assets/songs`
-/// (or `../assets/songs`).
-fn resolve_songs_dir(
-    exe_path: Option<&Path>,
-    home_dir: Option<&Path>,
-    cwd: &Path,
-) -> (PathBuf, bool) {
-    if let Some(exe) = exe_path {
-        if is_launched_from_macos_app_bundle(exe) {
-            if let Some(home) = home_dir {
-                return (macos_app_songs_dir(home), true);
-            }
-        }
-    }
-    (find_assets_dir(cwd).join("songs"), false)
-}
-
-fn find_assets_dir(cwd: &Path) -> PathBuf {
-    let candidates = [cwd.join("assets"), cwd.join("../assets")];
-
-    for candidate in &candidates {
-        if candidate.exists() {
-            return candidate.clone();
-        }
-    }
-
-    // Default fallback
-    cwd.join("assets")
+    run_app_with_settings(songs_dir, Some(settings_path), initial_editor_chart);
 }
 
 fn run_headless_verification(songs_dir: &Path) -> bool {
@@ -277,46 +214,4 @@ fn run_headless_verification(songs_dir: &Path) -> bool {
     }
 
     all_ok
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_is_launched_from_macos_app_bundle() {
-        assert!(is_launched_from_macos_app_bundle(Path::new(
-            "/Applications/EMMG.app/Contents/MacOS/emmg"
-        )));
-        assert!(is_launched_from_macos_app_bundle(Path::new(
-            "/Users/ryo/target/release/bundle/EMMG.app/Contents/MacOS/emmg"
-        )));
-        assert!(!is_launched_from_macos_app_bundle(Path::new(
-            "/Users/ryo/programming/EMMG/target/debug/emmg"
-        )));
-        assert!(!is_launched_from_macos_app_bundle(Path::new(
-            "/Users/ryo/EMMG/Contents/MacOS/emmg"
-        )));
-        assert!(!is_launched_from_macos_app_bundle(Path::new("emmg")));
-    }
-
-    #[test]
-    fn test_resolve_songs_dir_app_bundle_uses_documents() {
-        let exe = Path::new("/Applications/EMMG.app/Contents/MacOS/emmg");
-        let home = Path::new("/Users/tester");
-        let cwd = Path::new("/");
-        let (songs_dir, from_bundle) = resolve_songs_dir(Some(exe), Some(home), cwd);
-        assert!(from_bundle);
-        assert_eq!(songs_dir, PathBuf::from("/Users/tester/Documents/EMMG/songs"));
-    }
-
-    #[test]
-    fn test_resolve_songs_dir_non_bundle_uses_cwd_assets() {
-        let exe = Path::new("/Users/tester/repo/target/debug/emmg");
-        let home = Path::new("/Users/tester");
-        let cwd = Path::new("/Users/tester/repo");
-        let (songs_dir, from_bundle) = resolve_songs_dir(Some(exe), Some(home), cwd);
-        assert!(!from_bundle);
-        assert_eq!(songs_dir, PathBuf::from("/Users/tester/repo/assets/songs"));
-    }
 }
