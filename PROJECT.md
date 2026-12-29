@@ -125,7 +125,9 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 ├── license.html                # Generated third-party license report
 ├── PROJECT.md                  # Project architecture & master milestone record
 ├── .agents/                    # Project customizations (skills/, plugins/emmg-subagents/)
-├── assets/                     # Sample songs, audio files, jacket images, hitsounds
+├── assets/                     # Sample songs, audio files, jacket images, hitsounds, macOS icon
+│   ├── macos/
+│   │   └── AppIcon.png         # Source icon image used to build AppIcon.icns
 │   ├── songs/                  # Package directories (each with package.toml)
 │   │   ├── sample_song/
 │   │   │   ├── package.toml    # Package metadata, songs & charts manifest

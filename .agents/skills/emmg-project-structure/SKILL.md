@@ -30,9 +30,11 @@ EMMG/
 ├── about.hbs               # cargo-about HTML template
 ├── license.html            # Generated third-party license report
 ├── PROJECT.md              # Architecture, milestones, feature inventory
-├── assets/                 # Runtime assets (songs, sounds)
+├── assets/                 # Runtime assets (songs, sounds, macOS app icon)
+│   ├── macos/              # macOS bundle icon source (AppIcon.png)
 │   ├── songs/              # Song/chart packages (package.toml, charts, audio, jacket)
 │   └── sounds/             # Hitsound SFX files (clap.wav, hold_tick.wav, tap.wav)
+├── scripts/                # Helper scripts (build_macos_app.sh, coverage.sh, mutants.sh)
 ├── src/                    # All source code
 ├── tests/                  # Integration & E2E test suite
 └── .agents/                # Project customizations (skills/emmg-project-structure/, plugins/emmg-subagents/)
