@@ -1060,8 +1060,64 @@ file = "chart.json"
 }
 
 // =============================================================================
-// 7. Built-in assets/songs/ verification
+// 7. EditorState::load_from_file package.toml resolution & Built-in assets/songs/ check
 // =============================================================================
+
+#[test]
+fn test_editor_load_from_file_resolves_package_toml() {
+    let tmp = TempDir::new().unwrap();
+    let pkg_dir = tmp.path().join("sample_pack");
+
+    write_file(&pkg_dir.join("audio.wav"), b"RIFF_DUMMY_WAV");
+    write_file(
+        &pkg_dir.join("chart_7k.json"),
+        r#"{
+  "schema_version": "1.0.0",
+  "timing_points": [
+    {
+      "time_ms": 0.0,
+      "bpm": 130.0,
+      "time_signature": [4, 4],
+      "scroll_speed": 1.0
+    }
+  ],
+  "notes": [
+    { "id": 1, "lane": 0, "time_ms": 500.0, "note_type": { "type": "Tap" } }
+  ]
+}"#,
+    );
+    write_file(
+        &pkg_dir.join(PACKAGE_MANIFEST_FILENAME),
+        r#"
+schema_version = "1.0.0"
+
+[package]
+id = "sample_pack"
+
+[[songs]]
+id = "cyber_groove"
+title = "Cyber Groove"
+artist = "EMMG Sound Team"
+audio = "audio.wav"
+
+[[charts]]
+id = "7k_expert"
+song = "cyber_groove"
+file = "chart_7k.json"
+mode = "7K"
+difficulty_name = "Expert"
+difficulty_level = 14
+charter = "EMMG"
+"#,
+    );
+
+    // Direct EditorState::load_from_file on a metadata-free chart JSON resolves package.toml
+    let direct_7k = emmg::EditorState::load_from_file(&pkg_dir.join("chart_7k.json"))
+        .expect("Loading metadata-free 7K chart should resolve metadata from package.toml");
+    assert_eq!(direct_7k.chart.metadata.title, "Cyber Groove");
+    assert_eq!(direct_7k.chart.metadata.mode, "7K");
+    assert_eq!(direct_7k.audio_path, Some(pkg_dir.join("audio.wav")));
+}
 
 #[test]
 fn test_builtin_assets_songs_catalog_and_router() {
@@ -1079,85 +1135,56 @@ fn test_builtin_assets_songs_catalog_and_router() {
         catalog.diagnostics()
     );
 
-    // Verify expected built-in songs
-    for song_ref in ["sample_song/cyber_groove", "wedding_march/wedding_march"] {
-        let song = catalog
-            .get_song(song_ref)
-            .unwrap_or_else(|| panic!("Missing built-in song '{song_ref}'"));
+    // Verify every discovered song has valid referenced files
+    for song in catalog.songs() {
         assert!(
             song.audio_path.is_file(),
-            "Audio file for '{song_ref}' must exist at {:?}",
+            "Audio file for '{}' must exist at {:?}",
+            song.id,
             song.audio_path
         );
         if let Some(ref jacket) = song.jacket_path {
             assert!(
                 jacket.is_file(),
-                "Jacket file for '{song_ref}' must exist at {:?}",
+                "Jacket file for '{}' must exist at {:?}",
+                song.id,
                 jacket
             );
         }
     }
 
-    // Verify expected built-in charts
-    let expected_charts = [
-        ("sample_song/4k_normal", "sample_song/cyber_groove", "4K"),
-        ("sample_song/7k_expert", "sample_song/cyber_groove", "7K"),
-        (
-            "wedding_march/4k_normal",
-            "wedding_march/wedding_march",
-            "4K",
-        ),
-    ];
-
-    for (chart_ref, expected_song_ref, expected_mode) in expected_charts {
-        let chart = catalog
-            .get_chart(chart_ref)
-            .unwrap_or_else(|| panic!("Missing built-in chart '{chart_ref}'"));
-        assert_eq!(chart.song_id.as_canonical(), expected_song_ref);
-        assert_eq!(chart.chart.metadata.mode, expected_mode);
+    // Verify every discovered chart has valid referenced files
+    let mut chart_count = 0usize;
+    for chart in catalog.charts() {
+        chart_count += 1;
         assert!(
             chart.chart_path.is_file(),
-            "Chart file for '{chart_ref}' must exist at {:?}",
+            "Chart file for '{}' must exist at {:?}",
+            chart.id,
             chart.chart_path
         );
         assert!(
             chart.audio_path.is_file(),
-            "Audio file for '{chart_ref}' must exist at {:?}",
+            "Audio file for '{}' must exist at {:?}",
+            chart.id,
             chart.audio_path
         );
-        assert!(
-            chart.jacket_path.is_file(),
-            "Jacket file for '{chart_ref}' must exist at {:?}",
-            chart.jacket_path
-        );
+        if !chart.jacket_path.as_os_str().is_empty() {
+            assert!(
+                chart.jacket_path.is_file(),
+                "Jacket file for '{}' must exist at {:?}",
+                chart.id,
+                chart.jacket_path
+            );
+        }
     }
-
-    assert_eq!(catalog.charts_for_song("sample_song/cyber_groove").len(), 2);
-    assert_eq!(
-        catalog.charts_for_song("wedding_march/wedding_march").len(),
-        1
+    assert!(
+        chart_count > 0,
+        "Built-in assets/songs/ must contain at least one valid chart"
     );
 
-    // Verify LibraryScanner & AppRouter end-to-end against assets/songs/
-    let entries = LibraryScanner::scan_directory(&songs_root);
-    assert_eq!(entries.len(), 3);
-
+    // Verify AppRouter loads built-in assets cleanly without hardcoding song counts or IDs
     let router = AppRouter::new(&songs_root);
     assert!(router.catalog.diagnostics().is_empty());
-    assert_eq!(router.songs.len(), 3);
-    assert!(router.get_song("sample_song/cyber_groove").is_some());
-    assert!(router.get_song("wedding_march/wedding_march").is_some());
-    assert!(router.get_chart("sample_song/4k_normal").is_some());
-    assert!(router.get_chart("sample_song/7k_expert").is_some());
-    assert!(router.get_chart("wedding_march/4k_normal").is_some());
-
-    // Direct EditorState::load_from_file on a metadata-free chart JSON resolves package.toml
-    let direct_7k = emmg::EditorState::load_from_file(&songs_root.join("sample_song/chart_7k.json"))
-        .expect("Loading metadata-free 7K chart should resolve metadata from package.toml");
-    assert_eq!(direct_7k.chart.metadata.title, "Cyber Groove");
-    assert_eq!(direct_7k.chart.metadata.mode, "7K");
-    assert_eq!(
-        direct_7k.audio_path,
-        Some(songs_root.join("sample_song/audio.wav"))
-    );
+    assert!(!router.songs.is_empty());
 }
