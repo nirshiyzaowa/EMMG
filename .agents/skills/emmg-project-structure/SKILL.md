@@ -30,9 +30,11 @@ EMMG/
 ├── about.hbs               # cargo-about HTML template
 ├── license.html            # Generated third-party license report
 ├── PROJECT.md              # Architecture, milestones, feature inventory
-├── assets/                 # Runtime assets (songs, sounds)
+├── assets/                 # Runtime assets (songs, sounds, macOS app icon)
+│   ├── macos/              # macOS bundle icon source (AppIcon.png)
 │   ├── songs/              # Song/chart packages (package.toml, charts, audio, jacket)
 │   └── sounds/             # Hitsound SFX files (clap.wav, hold_tick.wav, tap.wav)
+├── scripts/                # Helper scripts (build_macos_app.sh, coverage.sh, mutants.sh)
 ├── src/                    # All source code
 ├── tests/                  # Integration & E2E test suite
 └── .agents/                # Project customizations (skills/emmg-project-structure/, plugins/emmg-subagents/)
@@ -100,6 +102,7 @@ Audio engine layer using only permissive-licensed decoders. No copyleft dependen
 | `buffer.rs` | In-memory interleaved stereo `f32` PCM buffer; O(1) random seeking |
 | `clock.rs` | High-precision audio clock: atomic sample counter + monotonic `Instant` interpolation |
 | `engine.rs` | `cpal` stream management: `play()`, `pause()`, `seek(ms)`, `set_loop_region(Option<LoopRegion>)`, `current_time_ms()` |
+| `hitsounds.rs` | Built-in hitsound WAV assets (`tap.wav`, `clap.wav`, `hold_tick.wav`) embedded via `include_bytes!` and `register_embedded_hitsounds` |
 | `mixer.rs` | Real-time multi-channel hitsound SFX mixer (zero-latency, mixed into stream) |
 | `decoders/wav.rs` | WAV decoder via `hound` |
 | `decoders/mp3.rs` | MP3 decoder via `minimp3` |
@@ -189,7 +192,7 @@ y = receptor_y - (note.time_ms - current_time_ms) * scroll_speed_px_per_ms
 ### `engine` & `editor` <-> `ui`
 - `AppRouter` manages active `Screen` variant (`goto_editor_with_song`, `EditorReturnContext` for test-play roundtrip)
 - `EditorScreen` (`screens/editor.rs`) + `editor_view.rs` provide the pure-Rust DAW model and 5-region GPUI view
-- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` for direct DAW editor launch
+- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` for direct DAW editor launch; when launched from a macOS `.app` bundle, resolves external songs from `~/Documents/EMMG/songs` (auto-created if absent) instead of `cwd/assets/songs`
 - Rendering driven by `window.request_animation_frame()` in GPUI
 
 ---

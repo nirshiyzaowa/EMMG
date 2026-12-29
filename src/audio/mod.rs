@@ -12,6 +12,7 @@ pub mod buffer;
 pub mod clock;
 pub mod decoders;
 pub mod engine;
+pub mod hitsounds;
 pub mod mixer;
 
 pub use buffer::{AudioBuffer, AudioBufferError, WaveformBin, WaveformData};
@@ -21,4 +22,9 @@ pub use decoders::{
     DecodedAudio,
 };
 pub use engine::{AudioCommand, AudioEngine, LoopRegion};
+pub use hitsounds::{
+    decode_embedded_hitsound, register_embedded_hitsounds, EMBEDDED_CLAP_WAV, EMBEDDED_HITSOUNDS,
+    EMBEDDED_HOLD_TICK_WAV, EMBEDDED_TAP_WAV, HITSOUND_CLAP_ID, HITSOUND_HOLD_TICK_ID,
+    HITSOUND_TAP_ID,
+};
 pub use mixer::{cubic_soft_clip, soft_clip, ActiveVoice, SfxMixer, DEFAULT_POLYPHONY};
