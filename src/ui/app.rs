@@ -207,18 +207,8 @@ impl AppView {
         let audio_engine = AudioEngine::new();
         let focus_handle = cx.focus_handle();
 
-        // Load hitsounds if available (0 = tap.wav, 1 = clap.wav)
-        let sounds_dir = songs_dir.parent().unwrap_or(&songs_dir).join("sounds");
-        for (sound_id, filename) in [(0u32, "tap.wav"), (1u32, "clap.wav")] {
-            let sound_path = sounds_dir.join(filename);
-            if sound_path.exists() {
-                if let Ok(decoded) = AudioDecoderDispatcher::decode_file(&sound_path) {
-                    if let Ok(buffer) = AudioBuffer::from_decoded(decoded) {
-                        audio_engine.register_hitsound(sound_id, Arc::new(buffer));
-                    }
-                }
-            }
-        }
+        // Register built-in embedded hitsounds (0 = tap.wav, 1 = clap.wav, 2 = hold_tick.wav)
+        crate::audio::hitsounds::register_embedded_hitsounds(&audio_engine);
 
         let view = Self {
             router,
@@ -810,13 +800,23 @@ impl Render for AppView {
                 if preview_pending {
                     window.request_animation_frame();
                 }
-                root.child(render_song_select_play(screen, preview_pending, cx))
+                root.child(render_song_select_play(
+                    screen,
+                    &self.songs_dir,
+                    preview_pending,
+                    cx,
+                ))
             }
             Screen::SongSelectEditor(ref screen) => {
                 if preview_pending {
                     window.request_animation_frame();
                 }
-                root.child(render_song_select_editor(screen, preview_pending, cx))
+                root.child(render_song_select_editor(
+                    screen,
+                    &self.songs_dir,
+                    preview_pending,
+                    cx,
+                ))
             }
             Screen::Gameplay(ref mut screen) => {
                 // High-framerate animation loop
@@ -1190,6 +1190,7 @@ fn render_song_list(
 /// Renders the Gameplay Song Select screen.
 fn render_song_select_play(
     screen: &SongSelectScreen,
+    songs_dir: &Path,
     preview_pending: bool,
     cx: &mut Context<AppView>,
 ) -> impl IntoElement {
@@ -1347,7 +1348,10 @@ fn render_song_select_play(
                                             }),
                                     )
                             } else {
-                                div().child("No songs found in assets/songs/")
+                                div().child(format!(
+                                    "No songs found in {}",
+                                    songs_dir.display()
+                                ))
                             },
                         )
                         .child(
@@ -1385,6 +1389,7 @@ fn render_song_select_play(
 /// Renders the Editor Song Select screen.
 fn render_song_select_editor(
     screen: &SongSelectScreen,
+    songs_dir: &Path,
     preview_pending: bool,
     cx: &mut Context<AppView>,
 ) -> impl IntoElement {
@@ -1522,7 +1527,10 @@ fn render_song_select_editor(
                                             }),
                                     )
                             } else {
-                                div().child("No songs found in assets/songs/")
+                                div().child(format!(
+                                    "No songs found in {}",
+                                    songs_dir.display()
+                                ))
                             },
                         )
                         .child(

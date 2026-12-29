@@ -109,7 +109,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 - `EditorScreen` (`src/ui/screens/editor.rs`) provides pure-Rust DAW state & geometry (`InspectorTab`, `LayoutRect`, `EditorLayoutMetrics`, `TimelineViewport`, `DragOperation`, `HoverTarget`, pointer hit-testing/drag state machine, musical time formatting, and undoable editing helpers).
 - `src/ui/editor_view.rs` renders the 5-region simplified DAW workspace (Header Transport Bar, Left Tool Rail, Timeline Control Strip + Beat Ruler + Audio Waveform + 4K/7K Lane Tracks, Collapsible Scrollable Right Inspector, Status Bar, and Unsaved Changes confirmation modal) and handles native `rfd` Open/Save/Save As file dialogs and editor shortcuts.
 - `EditorReturnContext` (`src/ui/app.rs`) preserves the `EditorScreen` snapshot (including `UndoStack`, cursor, dirty flag) and decoded `AudioBuffer` across Test Play (`T` / `Shift+T` / `▶ Test`) and `Results` Retry/Exit roundtrips.
-- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` to launch directly into the DAW editor (defaulting to `sample_song/4k_normal`) via `run_app_with_editor`.
+- `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` to launch directly into the DAW editor (defaulting to `sample_song/4k_normal`) via `run_app_with_editor`. When launched from a macOS `.app` bundle (`*.app/Contents/MacOS/*`), songs are loaded from `~/Documents/EMMG/songs` (created automatically if missing); otherwise `cwd/assets/songs` is used.
 - High-framerate rendering calls `window.request_animation_frame()` during gameplay and editor playback.
 
 ## Code Layout
@@ -166,6 +166,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 │   │   │   ├── flac.rs
 │   │   │   └── ogg.rs
 │   │   ├── engine.rs           # cpal stream management, play/pause/seek
+│   │   ├── hitsounds.rs        # Embedded built-in hitsound WAV assets (`include_bytes!`)
 │   │   └── mixer.rs            # Real-time multi-channel hitsound SFX mixer
 │   ├── engine/                 # emmg_engine
 │   │   ├── mod.rs
