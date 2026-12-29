@@ -13,6 +13,7 @@ use crate::audio::buffer::AudioBuffer;
 use crate::audio::decoders::AudioDecoderDispatcher;
 use crate::audio::engine::AudioEngine;
 use crate::core::chart::{Chart, Note, NoteType};
+use crate::core::import::{import_song_packages_from_zip, ZipImportError, ZipImportReport};
 use crate::core::judgment::Judgment;
 use crate::core::package::{ContentId, PackageCatalog, ResolvedChart, ResolvedSong};
 use crate::core::scoring::Grade;
@@ -104,6 +105,78 @@ impl AppRouter {
     pub fn refresh_library(&mut self) {
         self.catalog = LibraryScanner::scan_catalog(&self.songs_root);
         self.songs = LibraryScanner::entries_from_catalog(&self.catalog);
+    }
+
+    /// Imports song package directories from a single `.zip` archive into `self.songs_root`,
+    /// refreshes the library catalog, and updates the active Song Select screen if open.
+    pub fn import_songs_from_zip(
+        &mut self,
+        zip_path: &Path,
+    ) -> Result<ZipImportReport, ZipImportError> {
+        self.import_songs_from_zips(&[zip_path.to_path_buf()])
+    }
+
+    /// Imports song package directories from one or more `.zip` archives into `self.songs_root`,
+    /// skipping packages whose `package.id` already exists, then rescans the library and updates
+    /// the active Song Select screen.
+    pub fn import_songs_from_zips(
+        &mut self,
+        zip_paths: &[PathBuf],
+    ) -> Result<ZipImportReport, ZipImportError> {
+        let mut combined = ZipImportReport::default();
+        let mut first_error: Option<ZipImportError> = None;
+
+        for zip_path in zip_paths {
+            match import_song_packages_from_zip(zip_path, &self.songs_root) {
+                Ok(report) => combined.merge(report),
+                Err(err) => {
+                    first_error = Some(err);
+                    break;
+                }
+            }
+        }
+
+        if combined.imported_count() > 0 {
+            self.refresh_library();
+        }
+
+        let focus_pkg = combined.imported.first().map(|p| p.package_id.clone());
+        let songs_snapshot = self.songs.clone();
+
+        match (&mut self.current_screen, &first_error) {
+            (
+                Screen::SongSelectPlay(ref mut screen) | Screen::SongSelectEditor(ref mut screen),
+                Some(err),
+            ) => {
+                if combined.imported_count() > 0 {
+                    screen.reload_songs(songs_snapshot, focus_pkg.as_deref());
+                    screen.set_import_status(
+                        format!("{} (error: {})", combined.summary_message(), err),
+                        true,
+                    );
+                } else {
+                    screen.set_import_status(format!("Import failed: {}", err), true);
+                }
+            }
+            (
+                Screen::SongSelectPlay(ref mut screen) | Screen::SongSelectEditor(ref mut screen),
+                None,
+            ) => {
+                if combined.imported_count() > 0 {
+                    screen.reload_songs(songs_snapshot, focus_pkg.as_deref());
+                }
+                if !zip_paths.is_empty() {
+                    screen.set_import_status(combined.summary_message(), false);
+                }
+            }
+            _ => {}
+        }
+
+        if let Some(err) = first_error {
+            Err(err)
+        } else {
+            Ok(combined)
+        }
     }
 
     /// Looks up a song asset by canonical `"<package_id>/<song_id>"` reference.
@@ -293,6 +366,24 @@ impl AppView {
     /// Explicitly stops any active song select audio preview playback.
     pub fn stop_song_select_preview(&mut self) {
         self.preview_controller.stop(&self.audio_engine);
+    }
+
+    /// Opens a native file dialog to pick `.zip` song archives and imports them into `songs_dir`.
+    pub fn prompt_and_import_songs_zip(&mut self, cx: &mut Context<Self>) {
+        let dialog = rfd::FileDialog::new()
+            .set_title("Import Song Package ZIP")
+            .add_filter("ZIP Archive", &["zip"]);
+
+        let Some(paths) = dialog.pick_files() else {
+            return;
+        };
+        if paths.is_empty() {
+            return;
+        }
+
+        let _ = self.router.import_songs_from_zips(&paths);
+        self.sync_song_select_preview();
+        cx.notify();
     }
 
     /// Starts gameplay with the given song entry.
@@ -1259,9 +1350,36 @@ fn render_song_select_play(
                         )
                         .child(
                             div()
-                                .text_sm()
-                                .text_color(rgb(0x8899aa))
-                                .child("Choose a song to play"),
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(rgb(0x8899aa))
+                                        .child("Choose a song to play"),
+                                )
+                                .when_some(screen.import_status.as_ref(), |el, (msg, is_err)| {
+                                    el.child(
+                                        div()
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded_sm()
+                                            .bg(if *is_err {
+                                                rgb(0x3a1824)
+                                            } else {
+                                                rgb(0x132f28)
+                                            })
+                                            .text_xs()
+                                            .text_color(if *is_err {
+                                                rgb(0xff6680)
+                                            } else {
+                                                rgb(0x00ff99)
+                                            })
+                                            .child(msg.clone()),
+                                    )
+                                }),
                         ),
                 )
                 .child(
@@ -1270,6 +1388,25 @@ fn render_song_select_play(
                         .gap_2()
                         .child(
                             div()
+                                .id("play_import_songs_btn")
+                                .px_3()
+                                .py_1()
+                                .rounded_md()
+                                .bg(rgb(0x1a233a))
+                                .border_1()
+                                .border_color(rgb(0x00f0ff))
+                                .text_sm()
+                                .child("IMPORT SONGS")
+                                .on_mouse_down(
+                                    gpui::MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.prompt_and_import_songs_zip(cx);
+                                    }),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .id("play_settings_btn")
                                 .px_3()
                                 .py_1()
                                 .rounded_md()
@@ -1278,13 +1415,14 @@ fn render_song_select_play(
                                 .border_color(rgb(0x00f0ff))
                                 .text_sm()
                                 .child("SETTINGS (S)")
-                                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
                                     this.router.open_settings_overlay();
                                     cx.notify();
                                 })),
                         )
                         .child(
                             div()
+                                .id("play_back_title_btn")
                                 .px_3()
                                 .py_1()
                                 .rounded_md()
@@ -1458,26 +1596,77 @@ fn render_song_select_editor(
                         )
                         .child(
                             div()
-                                .text_sm()
-                                .text_color(rgb(0x8899aa))
-                                .child("Choose a chart to open in the editor"),
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(rgb(0x8899aa))
+                                        .child("Choose a chart to open in the editor"),
+                                )
+                                .when_some(screen.import_status.as_ref(), |el, (msg, is_err)| {
+                                    el.child(
+                                        div()
+                                            .px_2()
+                                            .py_0p5()
+                                            .rounded_sm()
+                                            .bg(if *is_err {
+                                                rgb(0x3a1824)
+                                            } else {
+                                                rgb(0x132f28)
+                                            })
+                                            .text_xs()
+                                            .text_color(if *is_err {
+                                                rgb(0xff6680)
+                                            } else {
+                                                rgb(0x00ff99)
+                                            })
+                                            .child(msg.clone()),
+                                    )
+                                }),
                         ),
                 )
                 .child(
                     div()
-                        .px_3()
-                        .py_1()
-                        .rounded_md()
-                        .bg(rgb(0x1a233a))
-                        .border_1()
-                        .border_color(rgb(0x8899aa))
-                        .text_sm()
-                        .child("← TITLE (ESC)")
-                        .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
-                            this.stop_song_select_preview();
-                            this.router.goto_title();
-                            cx.notify();
-                        })),
+                        .flex()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id("editor_import_songs_btn")
+                                .px_3()
+                                .py_1()
+                                .rounded_md()
+                                .bg(rgb(0x1a233a))
+                                .border_1()
+                                .border_color(rgb(0xff007f))
+                                .text_sm()
+                                .child("IMPORT SONGS")
+                                .on_mouse_down(
+                                    gpui::MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        this.prompt_and_import_songs_zip(cx);
+                                    }),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .id("editor_back_title_btn")
+                                .px_3()
+                                .py_1()
+                                .rounded_md()
+                                .bg(rgb(0x1a233a))
+                                .border_1()
+                                .border_color(rgb(0x8899aa))
+                                .text_sm()
+                                .child("← TITLE (ESC)")
+                                .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
+                                    this.stop_song_select_preview();
+                                    this.router.goto_title();
+                                    cx.notify();
+                                })),
+                        ),
                 ),
         )
         .child(
@@ -3369,5 +3558,165 @@ mod tests {
 
         let router = AppRouter::with_settings_path(&songs_dir, Some(settings_path));
         assert_eq!(router.settings, SettingsConfig::default());
+    }
+
+    fn build_valid_song_package_zip(
+        dir: &Path,
+        zip_name: &str,
+        folder: &str,
+        pkg_id: &str,
+        title: &str,
+    ) -> PathBuf {
+        use std::io::Write;
+        use zip::write::SimpleFileOptions;
+        use zip::ZipWriter;
+
+        let manifest = format!(
+            r#"[package]
+id = "{pkg_id}"
+name = "{title}"
+
+[[songs]]
+id = "track"
+title = "{title}"
+artist = "ZIP Artist"
+bpm = 128.0
+audio = "audio.wav"
+
+[[charts]]
+id = "4k_normal"
+song = "track"
+file = "chart_4k.json"
+difficulty_name = "Normal"
+difficulty_level = 4
+mode = "4K"
+"#
+        );
+
+        let chart_json = serde_json::to_string_pretty(&Chart {
+            schema_version: "1.0.0".to_string(),
+            metadata: SongMetadata {
+                title: title.to_string(),
+                artist: "ZIP Artist".to_string(),
+                charter: "ZIP Charter".to_string(),
+                source: None,
+                bpm: 128.0,
+                audio_file: "audio.wav".to_string(),
+                jacket_file: String::new(),
+                preview_start_ms: 0.0,
+                preview_duration_ms: 5000.0,
+                song_offset_ms: 0.0,
+                difficulty_name: "Normal".to_string(),
+                difficulty_level: 4,
+                mode: "4K".to_string(),
+            },
+            timing_points: vec![TimingPoint {
+                time_ms: 0.0,
+                bpm: 128.0,
+                time_signature: (4, 4),
+                scroll_speed: 1.0,
+            }],
+            notes: vec![Note {
+                id: 1,
+                time_ms: 500.0,
+                lane: 0,
+                note_type: NoteType::Tap,
+                sound_effect: None,
+            }],
+        })
+        .unwrap();
+
+        let zip_path = dir.join(zip_name);
+        let file = std::fs::File::create(&zip_path).unwrap();
+        let mut writer = ZipWriter::new(file);
+        let opts =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+
+        let prefix = if folder.is_empty() {
+            String::new()
+        } else {
+            format!("{}/", folder)
+        };
+
+        writer
+            .start_file(format!("{}package.toml", prefix), opts)
+            .unwrap();
+        writer.write_all(manifest.as_bytes()).unwrap();
+
+        writer
+            .start_file(format!("{}chart_4k.json", prefix), opts)
+            .unwrap();
+        writer.write_all(chart_json.as_bytes()).unwrap();
+
+        writer
+            .start_file(format!("{}audio.wav", prefix), opts)
+            .unwrap();
+        writer.write_all(b"RIFF_PLACEHOLDER").unwrap();
+
+        writer.finish().unwrap();
+        zip_path
+    }
+
+    #[test]
+    fn test_app_router_import_songs_zip_updates_play_and_editor_screens_and_skips_existing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let songs_dir = tmp.path().join("songs");
+
+        let zip_a = build_valid_song_package_zip(
+            tmp.path(),
+            "song_a.zip",
+            "song_a_dir",
+            "pkg_alpha",
+            "Alpha Track",
+        );
+        let zip_b = build_valid_song_package_zip(
+            tmp.path(),
+            "song_b.zip",
+            "song_b_dir",
+            "pkg_beta",
+            "Beta Track",
+        );
+
+        let mut router = AppRouter::new(&songs_dir);
+        router.goto_song_select_play();
+
+        let rep1 = router.import_songs_from_zip(&zip_a).unwrap();
+        assert_eq!(rep1.imported_count(), 1);
+        assert_eq!(rep1.skipped_count(), 0);
+        assert_eq!(router.songs.len(), 1);
+
+        if let Screen::SongSelectPlay(ref screen) = router.current_screen {
+            assert_eq!(screen.songs.len(), 1);
+            assert_eq!(screen.selected_song().unwrap().package_id, "pkg_alpha");
+            assert_eq!(
+                screen.import_status,
+                Some(("Imported 1 package(s)".to_string(), false))
+            );
+        } else {
+            panic!("Expected SongSelectPlay screen");
+        }
+
+        // Switch to Editor Song Select and import [zip_a (duplicate), zip_b (new)].
+        router.goto_song_select_editor();
+        let rep2 = router
+            .import_songs_from_zips(&[zip_a.clone(), zip_b])
+            .unwrap();
+        assert_eq!(rep2.imported_count(), 1);
+        assert_eq!(rep2.skipped_existing, vec!["pkg_alpha".to_string()]);
+        assert_eq!(router.songs.len(), 2);
+
+        if let Screen::SongSelectEditor(ref screen) = router.current_screen {
+            assert_eq!(screen.songs.len(), 2);
+            assert_eq!(screen.selected_song().unwrap().package_id, "pkg_beta");
+            assert_eq!(
+                screen.import_status,
+                Some((
+                    "Imported 1 package(s), skipped 1 existing".to_string(),
+                    false
+                ))
+            );
+        } else {
+            panic!("Expected SongSelectEditor screen");
+        }
     }
 }

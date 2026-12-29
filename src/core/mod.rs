@@ -1,6 +1,7 @@
 //! Core data models, chart schema, timing, judgment, and scoring.
 
 pub mod chart;
+pub mod import;
 pub mod judgment;
 pub mod mode;
 pub mod package;
@@ -10,6 +11,13 @@ pub mod timing;
 
 // Re-export chart types
 pub use chart::{Chart, ChartValidationError, Note, NoteType, SongMetadata, SoundEffect};
+
+// Re-export zip import types
+pub use import::{
+    import_song_packages_from_zip, sanitize_zip_entry_path, ImportedPackageInfo, ZipImportError,
+    ZipImportReport, MAX_ARCHIVE_ENTRIES, MAX_MANIFEST_BYTES, MAX_SINGLE_FILE_BYTES,
+    MAX_TOTAL_EXTRACTED_BYTES,
+};
 
 // Re-export package types
 pub use package::{

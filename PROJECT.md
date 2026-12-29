@@ -68,7 +68,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 | F22 | Chart Save & Validation | Save chart to JSON file, validate integrity, sort timestamps, compute stats | M4 | ORIGINAL_REQUEST §R2 |
 | F23 | Seamless Test-Play | Instant launch into gameplay from cursor/start, returning cleanly to editor on escape/finish | M4 | ORIGINAL_REQUEST §R2 |
 | F24 | GPUI Canvas Highway | High-framerate GPU-accelerated canvas rendering of falling notes, lasers, and receptors | M5 | ORIGINAL_REQUEST §R4 |
-| F25 | Song Select Screen | Song list carousel, difficulty selection, audio preview loop, jacket art display | M5 | ORIGINAL_REQUEST §R4 |
+| F25 | Song Select Screen | Song list carousel, difficulty selection, audio preview loop, jacket art display, ZIP song package import | M5 | ORIGINAL_REQUEST §R4 |
 | F26 | Gameplay UI & HUD | Score, combo, accuracy, judgment splash animations, lane lighting, pause overlay | M5 | ORIGINAL_REQUEST §R4 |
 | F27 | Results Screen | Final score, max combo, judgment breakdown, accuracy %, grade badge, retry/continue | M5 | ORIGINAL_REQUEST §R4 |
 | F28 | Settings & Offset Calibration | Key bindings configuration, Hi-Speed slider, volume controls, interactive tap calibration | M5 | ORIGINAL_REQUEST §R4 |
@@ -104,7 +104,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 - `emmg_editor::WaveformTrack` generates peak/RMS envelope bins (`from_audio_buffer`, `bins_in_range`) for synchronized timeline rendering.
 
 ### emmg_engine & emmg_editor ↔ emmg_app (GPUI)
-- `AppRouter` manages active `Screen` (`Title`, `SongSelectPlay(SongSelectScreen)`, `SongSelectEditor(SongSelectScreen)`, `Gameplay(GameplayScreen)`, `Editor(EditorScreen)`, `Results(ResultsScreen)`) plus `settings_overlay: Option<SettingsScreen>`.
+- `AppRouter` manages active `Screen` (`Title`, `SongSelectPlay(SongSelectScreen)`, `SongSelectEditor(SongSelectScreen)`, `Gameplay(GameplayScreen)`, `Editor(EditorScreen)`, `Results(ResultsScreen)`) plus `settings_overlay: Option<SettingsScreen>` and ZIP song package importing (`import_songs_from_zip`, `import_songs_from_zips`).
 - `AppRouter::goto_editor_with_song(&mut self, song, source_path, waveform)` initializes the DAW editor with decoded audio waveform and source file tracking.
 - `EditorScreen` (`src/ui/screens/editor.rs`) provides pure-Rust DAW state & geometry (`InspectorTab`, `LayoutRect`, `EditorLayoutMetrics`, `TimelineViewport`, `DragOperation`, `HoverTarget`, pointer hit-testing/drag state machine, musical time formatting, and undoable editing helpers).
 - `src/ui/editor_view.rs` renders the 5-region simplified DAW workspace (Header Transport Bar, Left Tool Rail, Timeline Control Strip + Beat Ruler + Audio Waveform + 4K/7K Lane Tracks, Collapsible Scrollable Right Inspector, Status Bar, and Unsaved Changes confirmation modal) and handles native `rfd` Open/Save/Save As file dialogs and editor shortcuts.
@@ -155,6 +155,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 │   ├── core/                   # emmg_core
 │   │   ├── mod.rs
 │   │   ├── chart.rs            # JSON chart data structures & serde logic
+│   │   ├── import.rs           # Safe ZIP song/chart package importer (`import_song_packages_from_zip`)
 │   │   ├── package.rs          # package.toml manifest, ContentId (pkg/item), PackageCatalog
 │   │   ├── paths.rs            # Cross-platform OS app data dir, songs dir, and settings.json path resolution
 │   │   ├── timing.rs           # TimingPoint, beat_to_ms, ms_to_beat converter

@@ -49,6 +49,7 @@ ogg = "0.9"
 # -----------------------------------------------------------------------------
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rfd = "0.15"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
 # -----------------------------------------------------------------------------
 # GPUI Native GUI (Apache-2.0)

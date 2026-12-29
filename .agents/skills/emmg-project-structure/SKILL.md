@@ -85,6 +85,7 @@ Foundation layer: all chart data, timing math, hit judgment, and scoring logic.
 | File | Responsibility |
 |------|---------------|
 | `chart.rs` | JSON chart schema (`Chart`, `Note`, `TimingPoint`, `SoundCue`) and serde logic |
+| `import.rs` | Safe `.zip` song/chart package importer (`import_song_packages_from_zip`, `ZipImportReport`, `ZipImportError`) skipping existing `package.id`s |
 | `package.rs` | `package.toml` manifest (`PackageManifest`), `ContentId` (`<package_id>/<item_id>`), and 2-pass cross-package `PackageCatalog` loader |
 | `paths.rs` | Cross-platform OS application data directory (`AppPaths`, `Platform`, `PathEnv`) for songs (`assets/songs` in dev, `<data_dir>/songs` in release) and `settings.json` |
 | `timing.rs` | `TimingPoint`, piecewise-linear `beat_to_ms` / `ms_to_beat` converters |
@@ -92,7 +93,7 @@ Foundation layer: all chart data, timing math, hit judgment, and scoring logic.
 | `scoring.rs` | 1,000,000-point max score (900k base + 100k combo), accuracy %, `Grade` (SS...F) |
 | `mode.rs` | Modular traits: `GameMode`, `GameState`, `Playfield` |
 
-**Key types exported**: `Chart`, `Note`, `TimingPoint`, `JudgmentWindow`, `HitJudgment`, `ScoreState`, `GameMode`, `PackageManifest`, `PackageCatalog`, `ContentId`, `ResolvedSong`, `ResolvedChart`, `AppPaths`
+**Key types exported**: `Chart`, `Note`, `TimingPoint`, `JudgmentWindow`, `HitJudgment`, `ScoreState`, `GameMode`, `PackageManifest`, `PackageCatalog`, `ContentId`, `ResolvedSong`, `ResolvedChart`, `AppPaths`, `ZipImportReport`, `ZipImportError`, `ImportedPackageInfo`
 
 ---
 
@@ -153,7 +154,7 @@ GPUI-based presentation layer. All screen routing, pure-Rust screen models, and 
 
 | File/Dir | Responsibility |
 |----------|---------------|
-| `app.rs` | `AppRouter` (`goto_editor`, `goto_editor_with_song`, `with_settings_path`), `AppView`, `EditorReturnContext` (preserving edited chart + `UndoStack` + `AudioBuffer` across Test Play), GPUI window setup (`run_app`, `run_app_with_editor`, `run_app_with_settings`), audio/hitsound wiring |
+| `app.rs` | `AppRouter` (`goto_editor`, `goto_editor_with_song`, `with_settings_path`, `import_songs_from_zip`, `import_songs_from_zips`), `AppView`, `EditorReturnContext` (preserving edited chart + `UndoStack` + `AudioBuffer` across Test Play), GPUI window setup (`run_app`, `run_app_with_editor`, `run_app_with_settings`), audio/hitsound wiring |
 | `canvas.rs` | High-framerate GPU-accelerated note highway canvas renderer (`HighwayLayout`) |
 | `editor_view.rs` | Simplified 5-region DAW-style editor GPUI view (`render_editor`, `handle_editor_key_down`, `PendingEditorAction`): Header Transport Bar, Left Tool Rail, Timeline Sub-bar, Beat Ruler + Waveform + 4K/7K Lane Canvas, Collapsible Scrollable Inspector, Status Bar, Unsaved Changes modal, and `rfd` Open/Save/Save As dialogs |
 | `screens/song_select.rs` | Song carousel, jacket art, difficulty selector, audio preview (`SongSelectScreen`, `SongLibraryEntry`, `LibraryScanner`, `SongPreviewController`, `resolve_preview_region`) |
@@ -217,6 +218,7 @@ y = receptor_y - (note.time_ms - current_time_ms) * scroll_speed_px_per_ms
 | `crossbeam-channel 0.5` | MPSC channels | MIT/Apache-2.0 |
 | `atomic_float 1.1` | Atomic f64 for audio clock | MIT/Apache-2.0 |
 | `rfd 0.15` | Native file dialogs | MIT |
+| `zip 2.2` | Permissive ZIP archive extraction (`deflate` only) | MIT |
 | `image 0.25` | PNG/JPEG jacket art loading | MIT/Apache-2.0 |
 | `thiserror / anyhow` | Error handling | MIT/Apache-2.0 |
 

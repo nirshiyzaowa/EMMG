@@ -133,6 +133,8 @@ pub struct SongSelectScreen {
     pub selected_difficulty_index: usize,
     pub preview_is_playing: bool,
     pub preview_timer_ms: f64,
+    /// Optional status feedback from the most recent song package import (`(message, is_error)`).
+    pub import_status: Option<(String, bool)>,
 }
 
 impl SongSelectScreen {
@@ -143,7 +145,48 @@ impl SongSelectScreen {
             selected_difficulty_index: 0,
             preview_is_playing: false,
             preview_timer_ms: 0.0,
+            import_status: None,
         }
+    }
+
+    /// Updates the song list after a library refresh or ZIP import.
+    ///
+    /// If `focus_package_id` matches an entry in `new_songs`, selects the first chart from that
+    /// newly imported package; otherwise preserves the previously selected `chart_id` when possible.
+    pub fn reload_songs(
+        &mut self,
+        new_songs: Vec<SongLibraryEntry>,
+        focus_package_id: Option<&str>,
+    ) {
+        let prev_chart_id = self.selected_song().map(|s| s.chart_id.clone());
+        self.songs = new_songs;
+
+        if self.songs.is_empty() {
+            self.selected_index = 0;
+            self.preview_timer_ms = 0.0;
+            return;
+        }
+
+        let target_idx = focus_package_id
+            .and_then(|pkg_id| self.songs.iter().position(|s| s.package_id == pkg_id))
+            .or_else(|| {
+                prev_chart_id
+                    .as_ref()
+                    .and_then(|cid| self.songs.iter().position(|s| &s.chart_id == cid))
+            })
+            .unwrap_or_else(|| self.selected_index.min(self.songs.len() - 1));
+
+        if target_idx != self.selected_index
+            || self.selected_song().map(|s| &s.chart_id) != prev_chart_id.as_ref()
+        {
+            self.preview_timer_ms = 0.0;
+        }
+        self.selected_index = target_idx;
+    }
+
+    /// Sets the transient import feedback banner message and error state.
+    pub fn set_import_status(&mut self, message: impl Into<String>, is_error: bool) {
+        self.import_status = Some((message.into(), is_error));
     }
 
     pub fn selected_song(&self) -> Option<&SongLibraryEntry> {
