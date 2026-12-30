@@ -7,7 +7,7 @@ use gpui::prelude::*;
 use gpui::{
     canvas, div, fill, point, px, quad, rgb, rgba, size, BorderStyle, Bounds, Context,
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ScrollWheelEvent, Styled, Window,
+    PathPromptOptions, ScrollWheelEvent, Styled, Window,
 };
 
 use crate::audio::buffer::AudioBuffer;
@@ -160,7 +160,7 @@ pub fn request_exit_to_song_select(app: &mut AppView, cx: &mut Context<AppView>)
     }
 }
 
-/// Requests opening a chart JSON file via `rfd::FileDialog`, prompting if unsaved edits exist.
+/// Requests opening a chart JSON file via GPUI's native file dialog, prompting if unsaved edits exist.
 pub fn request_open_chart_dialog(app: &mut AppView, cx: &mut Context<AppView>) {
     let is_dirty = match app.router.current_screen {
         Screen::Editor(ref screen) => screen.editor_state.is_dirty,
@@ -177,30 +177,110 @@ pub fn request_open_chart_dialog(app: &mut AppView, cx: &mut Context<AppView>) {
     }
 }
 
-/// Opens a native file dialog and loads the selected chart JSON + sibling audio into the editor.
+/// Opens a native GPUI file dialog and loads the selected chart JSON + sibling audio into the editor.
 pub fn open_chart_with_file_dialog(app: &mut AppView, cx: &mut Context<AppView>) {
-    let initial_dir = match app.router.current_screen {
-        Screen::Editor(ref screen) => screen
-            .editor_state
-            .source_path
-            .as_ref()
-            .and_then(|p| p.parent().map(Path::to_path_buf))
-            .unwrap_or_else(|| app.songs_dir.clone()),
-        _ => app.songs_dir.clone(),
+    let was_dirty = match app.router.current_screen {
+        Screen::Editor(ref screen) => screen.editor_state.is_dirty,
+        _ => return,
+    };
+    let Some((dialog_gen, screen_gen)) = app.begin_file_dialog() else {
+        return;
     };
 
-    let mut dialog = rfd::FileDialog::new().add_filter("EMMG Chart JSON", &["json"]);
-    if initial_dir.exists() {
-        dialog = dialog.set_directory(&initial_dir);
-    }
-    if let Some(path) = dialog.pick_file() {
-        app.open_chart_file_in_editor(&path, cx);
+    let paths_rx = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some("Open EMMG Chart JSON".into()),
+    });
+
+    cx.spawn(async move |this, cx| {
+        let selected = match paths_rx.await {
+            Ok(Ok(Some(paths))) => paths.into_iter().next(),
+            _ => None,
+        };
+        let _ = this.update(cx, |this, cx| {
+            this.finish_file_dialog(dialog_gen);
+            if this.router.screen_generation != screen_gen {
+                return;
+            }
+            let Some(path) = selected else {
+                return;
+            };
+            match this.router.current_screen {
+                Screen::Editor(ref mut screen) => {
+                    if !was_dirty && screen.editor_state.is_dirty {
+                        screen.status_message =
+                            "Open cancelled: chart was modified while dialog was open".to_string();
+                        cx.notify();
+                        return;
+                    }
+                }
+                _ => return,
+            }
+            this.open_chart_file_in_editor(&path, cx);
+        });
+    })
+    .detach();
+}
+
+/// Validates and writes the active editor chart to `path`, updating `source_path`, dirty state, and status bar.
+fn save_editor_chart_to_path(app: &mut AppView, path: &Path, cx: &mut Context<AppView>) -> bool {
+    if let Screen::Editor(ref mut screen) = app.router.current_screen {
+        if let Err(err) = screen.editor_state.chart.validate() {
+            screen.status_message = format!("Cannot save invalid chart: {}", err);
+            cx.notify();
+            return false;
+        }
+        match screen.editor_state.save_to_file(path) {
+            Ok(()) => {
+                screen.editor_state.source_path = Some(path.to_path_buf());
+                screen.editor_state.mark_saved();
+                let fname = path
+                    .file_name()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                screen.status_message = format!("Saved {}", fname);
+                cx.notify();
+                true
+            }
+            Err(err) => {
+                screen.status_message = format!("Save failed: {}", err);
+                cx.notify();
+                false
+            }
+        }
+    } else {
+        false
     }
 }
 
-/// Saves the active chart, validating first and prompting for a path if `save_as` or no `source_path`.
-/// Returns `true` if the chart was saved cleanly.
+/// Saves the active chart, validating first and prompting asynchronously via GPUI if `save_as` or no `source_path`.
+/// Returns `true` if the chart was saved immediately (existing path), or `false` if validation failed
+/// or an async save dialog was opened.
 pub fn save_editor_chart(app: &mut AppView, save_as: bool, cx: &mut Context<AppView>) -> bool {
+    save_editor_chart_inner(app, save_as, false, cx)
+}
+
+/// Saves the active chart and then runs any pending action from the Unsaved Changes modal.
+pub fn save_editor_chart_and_proceed(app: &mut AppView, cx: &mut Context<AppView>) {
+    save_editor_chart_inner(app, false, true, cx);
+}
+
+fn dismiss_unsaved_prompt(app: &mut AppView, cx: &mut Context<AppView>) {
+    if let Screen::Editor(ref mut e) = app.router.current_screen {
+        e.unsaved_prompt_open = false;
+    }
+    app.editor_pending_action = None;
+    cx.notify();
+}
+
+fn save_editor_chart_inner(
+    app: &mut AppView,
+    save_as: bool,
+    proceed_pending: bool,
+    cx: &mut Context<AppView>,
+) -> bool {
     let (validation_res, existing_path, default_dir, default_name) = match app.router.current_screen {
         Screen::Editor(ref screen) => {
             let dir = screen
@@ -235,48 +315,83 @@ pub fn save_editor_chart(app: &mut AppView, save_as: bool, cx: &mut Context<AppV
         if let Screen::Editor(ref mut screen) = app.router.current_screen {
             screen.status_message = format!("Cannot save invalid chart: {}", err);
         }
-        cx.notify();
+        if proceed_pending {
+            dismiss_unsaved_prompt(app, cx);
+        } else {
+            cx.notify();
+        }
         return false;
     }
 
-    let target_path: Option<PathBuf> = if !save_as && existing_path.is_some() {
-        existing_path
-    } else {
-        let mut dialog = rfd::FileDialog::new()
-            .add_filter("EMMG Chart JSON", &["json"])
-            .set_file_name(&default_name);
-        if default_dir.exists() {
-            dialog = dialog.set_directory(&default_dir);
+    if !save_as {
+        if let Some(path) = existing_path {
+            let saved = save_editor_chart_to_path(app, &path, cx);
+            if proceed_pending {
+                if saved {
+                    execute_pending_editor_action(app, cx);
+                } else {
+                    dismiss_unsaved_prompt(app, cx);
+                }
+            }
+            return saved;
         }
-        dialog.save_file()
-    };
+    }
 
-    let Some(path) = target_path else {
+    let expected_pending = if proceed_pending {
+        app.editor_pending_action
+    } else {
+        None
+    };
+    let Some((dialog_gen, screen_gen)) = app.begin_file_dialog() else {
         return false;
     };
 
-    if let Screen::Editor(ref mut screen) = app.router.current_screen {
-        match screen.editor_state.save_to_file(&path) {
-            Ok(()) => {
-                screen.editor_state.source_path = Some(path.clone());
-                screen.editor_state.mark_saved();
-                let fname = path
-                    .file_name()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| path.display().to_string());
-                screen.status_message = format!("Saved {}", fname);
-                cx.notify();
-                true
-            }
-            Err(err) => {
-                screen.status_message = format!("Save failed: {}", err);
-                cx.notify();
-                false
-            }
-        }
+    let prompt_dir = if default_dir.exists() {
+        default_dir
+    } else if app.songs_dir.exists() {
+        app.songs_dir.clone()
     } else {
-        false
-    }
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    };
+
+    let path_rx = cx.prompt_for_new_path(&prompt_dir, Some(&default_name));
+    cx.spawn(async move |this, cx| {
+        let selected = match path_rx.await {
+            Ok(Ok(Some(path))) => Some(path),
+            _ => None,
+        };
+        let _ = this.update(cx, |this, cx| {
+            this.finish_file_dialog(dialog_gen);
+            if this.router.screen_generation != screen_gen {
+                return;
+            }
+            if !matches!(this.router.current_screen, Screen::Editor(_)) {
+                return;
+            }
+            let pending_still_matches = proceed_pending
+                && this.editor_pending_action == expected_pending
+                && matches!(
+                    this.router.current_screen,
+                    Screen::Editor(ref s) if s.unsaved_prompt_open
+                );
+
+            if let Some(path) = selected {
+                let saved = save_editor_chart_to_path(this, &path, cx);
+                if pending_still_matches {
+                    if saved {
+                        execute_pending_editor_action(this, cx);
+                    } else {
+                        dismiss_unsaved_prompt(this, cx);
+                    }
+                }
+            } else if pending_still_matches {
+                dismiss_unsaved_prompt(this, cx);
+            }
+        });
+    })
+    .detach();
+
+    false
 }
 
 /// Executes the confirmed `PendingEditorAction` after Save or Discard in the Unsaved Changes modal.
@@ -4242,15 +4357,7 @@ fn render_unsaved_modal(
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(|this, _, _, cx| {
-                                        if save_editor_chart(this, false, cx) {
-                                            execute_pending_editor_action(this, cx);
-                                        } else if let Screen::Editor(ref mut e) =
-                                            this.router.current_screen
-                                        {
-                                            e.unsaved_prompt_open = false;
-                                            this.editor_pending_action = None;
-                                            cx.notify();
-                                        }
+                                        save_editor_chart_and_proceed(this, cx);
                                     }),
                                 ),
                         ),

@@ -3,8 +3,41 @@
 
 use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::time::Instant;
-use atomic_float::AtomicF64;
 use serde::{Deserialize, Serialize};
+
+/// Lock-free atomic `f64` backed by `std::sync::atomic::AtomicU64` bit representation.
+struct AtomicF64(AtomicU64);
+
+impl AtomicF64 {
+    #[inline]
+    fn new(value: f64) -> Self {
+        Self(AtomicU64::new(value.to_bits()))
+    }
+
+    #[inline]
+    fn load(&self, order: Ordering) -> f64 {
+        f64::from_bits(self.0.load(order))
+    }
+
+    #[inline]
+    fn store(&self, value: f64, order: Ordering) {
+        self.0.store(value.to_bits(), order);
+    }
+
+    #[inline]
+    fn compare_exchange_weak(
+        &self,
+        current: f64,
+        new: f64,
+        success: Ordering,
+        failure: Ordering,
+    ) -> Result<f64, f64> {
+        self.0
+            .compare_exchange_weak(current.to_bits(), new.to_bits(), success, failure)
+            .map(f64::from_bits)
+            .map_err(f64::from_bits)
+    }
+}
 
 /// Playback state of the audio clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use approx::assert_relative_eq;
+mod common;
 
 use emmg::core::chart::{Chart, Note, NoteType, SongMetadata, SoundEffect};
 use emmg::core::timing::TimingPoint;
@@ -49,26 +49,26 @@ fn regression_step_cursor_by_grid_respects_all_divisions() {
     assert_eq!(screen.editor_state.active_division, GridDivision::Sixteenth);
 
     screen.step_cursor_by_grid(1);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 125.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 125.0, 1e-6);
 
     screen.step_cursor_by_grid(1);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 250.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 250.0, 1e-6);
 
     // Stepping backward from 250 ms by 1/16 must land on 125 ms, not jump forward.
     screen.step_cursor_by_grid(-1);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 125.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 125.0, 1e-6);
 
     // Whole-bar division (1/1 = 2000 ms at 120 BPM 4/4).
     screen.set_grid_division(GridDivision::Whole);
     screen.editor_state.cursor_time_ms = 2000.0;
     screen.step_cursor_by_grid(1);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 4000.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 4000.0, 1e-6);
 
     // Triplet Eighth (1/12 = 1/3 beat = 166.6667 ms at 120 BPM).
     screen.set_grid_division(GridDivision::TripletEighth);
     screen.editor_state.cursor_time_ms = 0.0;
     screen.step_cursor_by_grid(3);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 500.0, epsilon = 1e-4);
+    assert_approx!(screen.editor_state.cursor_time_ms, 500.0, 1e-4);
 }
 
 #[test]
@@ -175,11 +175,11 @@ fn probe_out_of_bounds_pointer_drags_and_viewport_zoom_stress() {
     for _ in 0..50 {
         screen.adjust_zoom(0.5);
     }
-    assert_relative_eq!(screen.viewport.zoom_level, TimelineViewport::MAX_ZOOM_LEVEL, epsilon = 1e-6);
+    assert_approx!(screen.viewport.zoom_level, TimelineViewport::MAX_ZOOM_LEVEL, 1e-6);
     for _ in 0..50 {
         screen.adjust_zoom(-0.5);
     }
-    assert_relative_eq!(screen.viewport.zoom_level, TimelineViewport::MIN_ZOOM_LEVEL, epsilon = 1e-6);
+    assert_approx!(screen.viewport.zoom_level, TimelineViewport::MIN_ZOOM_LEVEL, 1e-6);
 
     screen.viewport.zoom_around_x(f32::NAN, 300.0, metrics.lanes_rect.x);
     assert!(screen.viewport.zoom_level.is_finite());
@@ -195,7 +195,7 @@ fn probe_out_of_bounds_pointer_drags_and_viewport_zoom_stress() {
 
     assert_eq!(screen.editor_state.chart.notes.len(), 1);
     assert_eq!(screen.editor_state.chart.notes[0].lane, 6);
-    assert_relative_eq!(screen.editor_state.chart.notes[0].time_ms, 0.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.chart.notes[0].time_ms, 0.0, 1e-6);
     assert!(screen.editor_state.chart.notes[0].duration_ms() >= 50.0);
     assert!(screen.editor_state.chart.validate().is_ok());
 
@@ -669,7 +669,7 @@ fn probe_multi_note_drag_7k_lane_clamping_middle_anchor_and_out_of_bounds() {
             ..
         } => {
             assert_eq!(*current_delta_lane, -1);
-            assert_relative_eq!(*current_delta_ms, 500.0, epsilon = 1e-6);
+            assert_approx!(*current_delta_ms, 500.0, 1e-6);
         }
         other => panic!("Expected MoveNote drag, got {:?}", other),
     }
@@ -678,9 +678,9 @@ fn probe_multi_note_drag_7k_lane_clamping_middle_anchor_and_out_of_bounds() {
     assert_eq!(find_note(&screen, 1).lane, 0);
     assert_eq!(find_note(&screen, 2).lane, 1);
     assert_eq!(find_note(&screen, 3).lane, 3);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 3).time_ms, 2000.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1500.0, 1e-6);
+    assert_approx!(find_note(&screen, 3).time_ms, 2000.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 2. Grab middle note (#2, now at lane 1, 1500ms) and drag far below status bar.
@@ -696,7 +696,7 @@ fn probe_multi_note_drag_7k_lane_clamping_middle_anchor_and_out_of_bounds() {
             ..
         } => {
             assert_eq!(*current_delta_lane, 3);
-            assert_relative_eq!(*current_delta_ms, 0.0, epsilon = 1e-6);
+            assert_approx!(*current_delta_ms, 0.0, 1e-6);
         }
         other => panic!("Expected MoveNote drag, got {:?}", other),
     }
@@ -734,7 +734,7 @@ fn probe_multi_note_drag_7k_lane_clamping_middle_anchor_and_out_of_bounds() {
             ..
         } => {
             assert_eq!(*current_delta_lane, 0);
-            assert_relative_eq!(*current_delta_ms, 500.0, epsilon = 1e-6);
+            assert_approx!(*current_delta_ms, 500.0, 1e-6);
         }
         other => panic!("Expected MoveNote drag, got {:?}", other),
     }
@@ -742,8 +742,8 @@ fn probe_multi_note_drag_7k_lane_clamping_middle_anchor_and_out_of_bounds() {
 
     assert_eq!(find_note(&screen, id_lane0).lane, 0);
     assert_eq!(find_note(&screen, 3).lane, 6);
-    assert_relative_eq!(find_note(&screen, id_lane0).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 3).time_ms, 2500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, id_lane0).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 3).time_ms, 2500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 }
 
@@ -785,10 +785,10 @@ fn probe_multi_note_drag_mixed_tap_hold_overlap_rejection_and_duration_preservat
 
     assert_eq!(screen.editor_state.undo_stack.undo_count(), prev_undo);
     assert_eq!(find_note(&screen, 1).lane, 0);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 500.0, 1e-6);
     assert_eq!(find_note(&screen, 2).lane, 1);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 2. Grab Hold #2 by its body (at 700ms, pointer_offset_ms = 200ms) and drag (+1 lane, +0ms)
@@ -800,10 +800,10 @@ fn probe_multi_note_drag_mixed_tap_hold_overlap_rejection_and_duration_preservat
 
     assert_eq!(screen.editor_state.undo_stack.undo_count(), prev_undo + 1);
     assert_eq!(find_note(&screen, 1).lane, 1);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 500.0, 1e-6);
     assert_eq!(find_note(&screen, 2).lane, 2);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 3. Drag forward by +250ms (Eighth grid) so Hold #2 ends at exactly 1250ms touching unselected Tap #3.
@@ -813,9 +813,9 @@ fn probe_multi_note_drag_mixed_tap_hold_overlap_rejection_and_duration_preservat
     screen.update_pointer_move(x_950, lane2_y, &metrics);
     screen.end_pointer_up(x_950, lane2_y, &metrics);
 
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 750.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 750.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 750.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 750.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 }
 
@@ -843,8 +843,8 @@ fn probe_multi_note_drag_self_swap_horizontal_vertical_and_hold_tap() {
     screen.update_pointer_move(x_1000, lane0_y, &metrics);
     screen.end_pointer_up(x_1000, lane0_y, &metrics);
 
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 2. Horizontal backward self-swap: grab #2 (1500->1000, onto #1's slot) and #1 (1000->500).
@@ -853,8 +853,8 @@ fn probe_multi_note_drag_self_swap_horizontal_vertical_and_hold_tap() {
     screen.update_pointer_move(x_1000, lane0_y, &metrics);
     screen.end_pointer_up(x_1000, lane0_y, &metrics);
 
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1000.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1000.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 3. Vertical self-swap across adjacent lanes: notes at (lane 1, 500ms) and (lane 2, 500ms) dragged down +1 lane.
@@ -895,9 +895,9 @@ fn probe_multi_note_drag_self_swap_horizontal_vertical_and_hold_tap() {
     screen3.update_pointer_move(x_1000, lane0_y, &metrics);
     screen3.end_pointer_up(x_1000, lane0_y, &metrics);
 
-    assert_relative_eq!(find_note(&screen3, 20).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen3, 20).duration_ms(), 500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen3, 21).time_ms, 1500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen3, 20).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen3, 20).duration_ms(), 500.0, 1e-6);
+    assert_approx!(find_note(&screen3, 21).time_ms, 1500.0, 1e-6);
     assert!(screen3.editor_state.chart.validate().is_ok());
 }
 
@@ -929,14 +929,14 @@ fn probe_multi_note_drag_time_clamping_near_zero_with_later_anchor() {
             ..
         } => {
             assert_eq!(*current_delta_lane, 0);
-            assert_relative_eq!(*current_delta_ms, -250.0, epsilon = 1e-6);
+            assert_approx!(*current_delta_ms, -250.0, 1e-6);
         }
         other => panic!("Expected MoveNote drag, got {:?}", other),
     }
     screen.end_pointer_up(-300.0, lane1_y, &metrics);
 
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 0.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1250.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 0.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1250.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // 2. Now earliest note #1 is at 0.0ms: dragging #2 left AND down +1 lane must clamp delta_ms to 0.0
@@ -952,7 +952,7 @@ fn probe_multi_note_drag_time_clamping_near_zero_with_later_anchor() {
             ..
         } => {
             assert_eq!(*current_delta_lane, 1);
-            assert_relative_eq!(*current_delta_ms, 0.0, epsilon = 1e-6);
+            assert_approx!(*current_delta_ms, 0.0, 1e-6);
         }
         other => panic!("Expected MoveNote drag, got {:?}", other),
     }
@@ -960,8 +960,8 @@ fn probe_multi_note_drag_time_clamping_near_zero_with_later_anchor() {
 
     assert_eq!(find_note(&screen, 1).lane, 1);
     assert_eq!(find_note(&screen, 2).lane, 2);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 0.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1250.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 0.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1250.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 }
 
@@ -1005,7 +1005,7 @@ fn probe_multi_note_drag_non_finite_coordinates_move_and_up() {
             } => {
                 assert_eq!(*current_delta_lane, 1);
                 assert!(current_delta_ms.is_finite());
-                assert_relative_eq!(*current_delta_ms, 500.0, epsilon = 1e-6);
+                assert_approx!(*current_delta_ms, 500.0, 1e-6);
             }
             other => panic!("Expected MoveNote drag to remain active, got {:?}", other),
         }
@@ -1015,9 +1015,9 @@ fn probe_multi_note_drag_non_finite_coordinates_move_and_up() {
         assert_eq!(screen.active_drag, DragOperation::None);
         assert_eq!(screen.editor_state.undo_stack.undo_count(), prev_undo);
         assert_eq!(find_note(&screen, 1).lane, 1);
-        assert_relative_eq!(find_note(&screen, 1).time_ms, 500.0, epsilon = 1e-6);
+        assert_approx!(find_note(&screen, 1).time_ms, 500.0, 1e-6);
         assert_eq!(find_note(&screen, 2).lane, 2);
-        assert_relative_eq!(find_note(&screen, 2).time_ms, 1000.0, epsilon = 1e-6);
+        assert_approx!(find_note(&screen, 2).time_ms, 1000.0, 1e-6);
         assert!(screen.editor_state.chart.validate().is_ok());
     }
 }
@@ -1060,10 +1060,10 @@ fn probe_multi_note_drag_atomic_undo_redo_and_selection_preservation() {
     assert_eq!(find_note(&screen, 1).lane, 2);
     assert_eq!(find_note(&screen, 2).lane, 4);
     assert_eq!(find_note(&screen, 3).lane, 6);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 750.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 3).time_ms, 2000.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 750.0, 1e-6);
+    assert_approx!(find_note(&screen, 3).time_ms, 2000.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // Single Undo restores all 3 notes atomically.
@@ -1071,10 +1071,10 @@ fn probe_multi_note_drag_atomic_undo_redo_and_selection_preservation() {
     assert_eq!(find_note(&screen, 1).lane, 1);
     assert_eq!(find_note(&screen, 2).lane, 3);
     assert_eq!(find_note(&screen, 3).lane, 5);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 750.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 3).time_ms, 1500.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 750.0, 1e-6);
+    assert_approx!(find_note(&screen, 3).time_ms, 1500.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // Single Redo re-applies all 3 notes atomically.
@@ -1082,10 +1082,10 @@ fn probe_multi_note_drag_atomic_undo_redo_and_selection_preservation() {
     assert_eq!(find_note(&screen, 1).lane, 2);
     assert_eq!(find_note(&screen, 2).lane, 4);
     assert_eq!(find_note(&screen, 3).lane, 6);
-    assert_relative_eq!(find_note(&screen, 1).time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).time_ms, 1500.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 2).duration_ms(), 750.0, epsilon = 1e-6);
-    assert_relative_eq!(find_note(&screen, 3).time_ms, 2000.0, epsilon = 1e-6);
+    assert_approx!(find_note(&screen, 1).time_ms, 1000.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).time_ms, 1500.0, 1e-6);
+    assert_approx!(find_note(&screen, 2).duration_ms(), 750.0, 1e-6);
+    assert_approx!(find_note(&screen, 3).time_ms, 2000.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 }
 
@@ -1174,7 +1174,7 @@ fn probe_paste_empty_clipboard_negative_and_non_finite_timestamps() {
     // Negative base_time_ms clamps to 0.0 and produces a valid note.
     assert_eq!(screen.paste_notes_at(-500.0), 1);
     assert_eq!(screen.editor_state.chart.notes.len(), 1);
-    assert_relative_eq!(screen.editor_state.chart.notes[0].time_ms, 0.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.chart.notes[0].time_ms, 0.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // Undo so 0.0ms is free again, then probe negative and non-finite cursor_time_ms.
@@ -1183,7 +1183,7 @@ fn probe_paste_empty_clipboard_negative_and_non_finite_timestamps() {
 
     screen.editor_state.cursor_time_ms = -250.0;
     assert_eq!(screen.paste_notes_at_cursor(), 1);
-    assert_relative_eq!(screen.editor_state.chart.notes[0].time_ms, 0.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.chart.notes[0].time_ms, 0.0, 1e-6);
     assert!(screen.editor_state.chart.validate().is_ok());
 
     // With 0.0ms occupied, non-finite cursor_time_ms must not panic or corrupt chart.

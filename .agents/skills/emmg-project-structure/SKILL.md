@@ -111,7 +111,7 @@ Audio engine layer using only permissive-licensed decoders. No copyleft dependen
 | `decoders/wav.rs` | WAV decoder via `hound` |
 | `decoders/mp3.rs` | MP3 decoder via `minimp3` |
 | `decoders/flac.rs` | FLAC decoder via `claxon` |
-| `decoders/ogg.rs` | OGG Vorbis decoder via `lewton` + `ogg` |
+| `decoders/ogg.rs` | OGG Vorbis decoder via `lewton` |
 
 **Key types exported**: `AudioEngine`, `AudioClock`, `AudioBuffer`, `LoopRegion`
 
@@ -156,7 +156,7 @@ GPUI-based presentation layer. All screen routing, pure-Rust screen models, and 
 |----------|---------------|
 | `app.rs` | `AppRouter` (`goto_editor`, `goto_editor_with_song`, `with_settings_path`, `import_songs_from_zip`, `import_songs_from_zips`), `AppView`, `EditorReturnContext` (preserving edited chart + `UndoStack` + `AudioBuffer` across Test Play), GPUI window setup (`run_app`, `run_app_with_editor`, `run_app_with_settings`), audio/hitsound wiring |
 | `canvas.rs` | High-framerate GPU-accelerated note highway canvas renderer (`HighwayLayout`) |
-| `editor_view.rs` | Simplified 5-region DAW-style editor GPUI view (`render_editor`, `handle_editor_key_down`, `PendingEditorAction`): Header Transport Bar, Left Tool Rail, Timeline Sub-bar, Beat Ruler + Waveform + 4K/7K Lane Canvas, Collapsible Scrollable Inspector, Status Bar, Unsaved Changes modal, and `rfd` Open/Save/Save As dialogs |
+| `editor_view.rs` | Simplified 5-region DAW-style editor GPUI view (`render_editor`, `handle_editor_key_down`, `PendingEditorAction`): Header Transport Bar, Left Tool Rail, Timeline Sub-bar, Beat Ruler + Waveform + 4K/7K Lane Canvas, Collapsible Scrollable Inspector, Status Bar, Unsaved Changes modal, and GPUI native Open/Save/Save As dialogs |
 | `screens/song_select.rs` | Song carousel, jacket art, difficulty selector, audio preview (`SongSelectScreen`, `SongLibraryEntry`, `LibraryScanner`, `SongPreviewController`, `resolve_preview_region`) |
 | `screens/gameplay.rs` | Real-time gameplay HUD (`GameplayScreen`, score, combo, accuracy, judgment splashes, pause overlay) |
 | `screens/editor.rs` | Pure-Rust DAW editor state & geometry: `EditorScreen`, `EditorTool`, `InspectorTab`, `ClipboardNote`, `LayoutRect`, `EditorLayoutMetrics` (no-overlap/no-clip invariants), `TimelineViewport`, `DragOperation`, `HoverTarget`, pointer drag/hit-test/box-select/multi-note-drag/copy-paste state machine, musical time formatting, and `collect_hitsounds_in_window` |
@@ -205,22 +205,20 @@ y = receptor_y - (note.time_ms - current_time_ms) * scroll_speed_px_per_ms
 
 | Crate | Purpose | License |
 |-------|---------|---------|
-| `gpui 0.2.2` | GPU-accelerated native GUI | Apache-2.0 |
+| `gpui 0.2.2` | GPU-accelerated native GUI and native file dialogs (`prompt_for_paths` / `prompt_for_new_path`) | Apache-2.0 |
 | `cpal 0.15` | Cross-platform audio I/O | Apache-2.0 |
 | `hound 3.5` | WAV decode/encode | MIT |
 | `minimp3 0.5` | MP3 decoding | MIT |
 | `claxon 0.4` | FLAC decoding | Apache-2.0 |
 | `lewton 0.10` | OGG Vorbis decoding | MIT/Apache-2.0 |
-| `serde + serde_json` | Chart JSON serialization | MIT/Apache-2.0 |
+| `serde + serde_json` | Chart JSON & settings serialization | MIT/Apache-2.0 |
 | `toml 0.8` | Package manifest (`package.toml`) serialization | MIT/Apache-2.0 |
-| `parking_lot 0.12` | Fast mutexes | MIT/Apache-2.0 |
 | `rtrb 0.3` | Lock-free ring buffer for real-time audio | MIT/Apache-2.0 |
-| `crossbeam-channel 0.5` | MPSC channels | MIT/Apache-2.0 |
-| `atomic_float 1.1` | Atomic f64 for audio clock | MIT/Apache-2.0 |
-| `rfd 0.15` | Native file dialogs | MIT |
 | `zip 2.2` | Permissive ZIP archive extraction (`deflate` only) | MIT |
 | `image 0.25` | PNG/JPEG jacket art loading | MIT/Apache-2.0 |
-| `thiserror / anyhow` | Error handling | MIT/Apache-2.0 |
+| `thiserror 2.0` | Typed domain error definitions | MIT/Apache-2.0 |
+| `log + env_logger` | Logging facade and initialization | MIT/Apache-2.0 |
+| `winresource 0.1` | Windows-only build dependency for icon & metadata resource embedding | MIT |
 
 ---
 

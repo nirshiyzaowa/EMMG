@@ -1,4 +1,4 @@
-//! OGG Vorbis audio decoder wrapping `lewton` and `ogg`.
+//! OGG Vorbis audio decoder wrapping `lewton`.
 //!
 //! Supports OGG container demuxing and Vorbis audio decompression.
 //! License: MIT / BSD-3-Clause compatible.

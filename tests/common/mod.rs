@@ -103,7 +103,7 @@ pub fn calculate_expected_score(weights: &[f64], total_notes: u32) -> u32 {
 /// Custom assertion macro for approximate floating point values.
 #[macro_export]
 macro_rules! assert_approx {
-    ($actual:expr, $expected:expr, $epsilon:expr) => {
+    ($actual:expr, $expected:expr, $epsilon:expr) => {{
         let actual_val: f64 = $actual as f64;
         let expected_val: f64 = $expected as f64;
         let eps_val: f64 = $epsilon as f64;
@@ -116,7 +116,7 @@ macro_rules! assert_approx {
             diff,
             eps_val
         );
-    };
+    }};
 }
 
 /// Custom assertion macro for judgment count breakdowns.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use gpui::prelude::*;
 use gpui::{
     canvas, div, fill, point, px, rgb, rgba, size, Bounds, Context, FocusHandle, Focusable,
-    IntoElement, KeyDownEvent, KeyUpEvent, Render, Styled, Window,
+    IntoElement, KeyDownEvent, KeyUpEvent, PathPromptOptions, Render, Styled, Window,
 };
 
 use crate::audio::buffer::AudioBuffer;
@@ -63,6 +63,9 @@ pub struct AppRouter {
     pub title_menu_index: usize,
     /// Settings overlay shown on top of the current screen (None = closed).
     pub settings_overlay: Option<SettingsScreen>,
+    /// Monotonically incremented on every screen or chart transition to invalidate
+    /// stale asynchronous callbacks (e.g., native file dialogs).
+    pub screen_generation: u64,
 }
 
 impl AppRouter {
@@ -90,7 +93,14 @@ impl AppRouter {
             songs_root: songs_root.to_path_buf(),
             title_menu_index: 0,
             settings_overlay: None,
+            screen_generation: 0,
         }
+    }
+
+    /// Replaces `current_screen` and advances `screen_generation`.
+    pub fn set_screen(&mut self, screen: Screen) {
+        self.current_screen = screen;
+        self.screen_generation = self.screen_generation.wrapping_add(1);
     }
 
     /// Persists the current settings to `settings_path` if configured.
@@ -192,19 +202,23 @@ impl AppRouter {
     /// Navigates to the Title screen.
     pub fn goto_title(&mut self) {
         self.title_menu_index = 0;
-        self.current_screen = Screen::Title;
+        self.set_screen(Screen::Title);
     }
 
     /// Navigates to the gameplay Song Select screen (rescan library).
     pub fn goto_song_select_play(&mut self) {
         self.refresh_library();
-        self.current_screen = Screen::SongSelectPlay(SongSelectScreen::new(self.songs.clone()));
+        self.set_screen(Screen::SongSelectPlay(SongSelectScreen::new(
+            self.songs.clone(),
+        )));
     }
 
     /// Navigates to the editor Song Select screen (rescan library).
     pub fn goto_song_select_editor(&mut self) {
         self.refresh_library();
-        self.current_screen = Screen::SongSelectEditor(SongSelectScreen::new(self.songs.clone()));
+        self.set_screen(Screen::SongSelectEditor(SongSelectScreen::new(
+            self.songs.clone(),
+        )));
     }
 
     /// Navigates to the Gameplay screen with the selected chart.
@@ -222,13 +236,13 @@ impl AppRouter {
         } else {
             gameplay_screen.highway_layout.key_bindings = self.settings.key_bindings_4k.clone();
         }
-        self.current_screen = Screen::Gameplay(gameplay_screen);
+        self.set_screen(Screen::Gameplay(gameplay_screen));
     }
 
     /// Navigates to the Timeline Editor screen.
     pub fn goto_editor(&mut self, chart: Chart) {
         let editor_state = EditorState::new(chart);
-        self.current_screen = Screen::Editor(EditorScreen::new(editor_state));
+        self.set_screen(Screen::Editor(EditorScreen::new(editor_state)));
     }
 
     /// Navigates to the Timeline Editor screen with resolved disk path and precomputed waveform.
@@ -241,12 +255,12 @@ impl AppRouter {
         let mut editor_state = EditorState::new(song.chart.clone()).with_waveform(waveform);
         editor_state.source_path = source_path;
         editor_state.audio_path = Some(song.audio_file_path.clone());
-        self.current_screen = Screen::Editor(EditorScreen::new(editor_state));
+        self.set_screen(Screen::Editor(EditorScreen::new(editor_state)));
     }
 
     /// Navigates to the Results screen.
     pub fn goto_results(&mut self, results: ResultsScreen) {
-        self.current_screen = Screen::Results(results);
+        self.set_screen(Screen::Results(results));
     }
 
     /// Opens the settings overlay on top of the current screen.
@@ -293,6 +307,10 @@ pub struct AppView {
     pub editor_last_tick: Option<std::time::Instant>,
     pub editor_prev_playhead_ms: Option<f64>,
     pub preview_controller: SongPreviewController,
+    /// Guards against opening overlapping native file dialogs concurrently.
+    pub file_dialog_in_flight: bool,
+    /// Monotonic identifier for the currently active native file dialog.
+    pub file_dialog_generation: u64,
 }
 
 impl Focusable for AppView {
@@ -340,6 +358,8 @@ impl AppView {
             editor_last_tick: None,
             editor_prev_playhead_ms: None,
             preview_controller: SongPreviewController::new(),
+            file_dialog_in_flight: false,
+            file_dialog_generation: 0,
         };
         view.apply_audio_settings();
         view
@@ -368,22 +388,68 @@ impl AppView {
         self.preview_controller.stop(&self.audio_engine);
     }
 
-    /// Opens a native file dialog to pick `.zip` song archives and imports them into `songs_dir`.
-    pub fn prompt_and_import_songs_zip(&mut self, cx: &mut Context<Self>) {
-        let dialog = rfd::FileDialog::new()
-            .set_title("Import Song Package ZIP")
-            .add_filter("ZIP Archive", &["zip"]);
+    /// Reserves an in-flight native file dialog slot and returns `(dialog_gen, screen_gen)`.
+    /// Returns `None` if a native file dialog is already open.
+    pub(crate) fn begin_file_dialog(&mut self) -> Option<(u64, u64)> {
+        if self.file_dialog_in_flight {
+            return None;
+        }
+        self.file_dialog_in_flight = true;
+        self.file_dialog_generation = self.file_dialog_generation.wrapping_add(1);
+        Some((self.file_dialog_generation, self.router.screen_generation))
+    }
 
-        let Some(paths) = dialog.pick_files() else {
-            return;
-        };
-        if paths.is_empty() {
+    /// Releases the in-flight native file dialog slot if `dialog_gen` is still current.
+    pub(crate) fn finish_file_dialog(&mut self, dialog_gen: u64) {
+        if self.file_dialog_generation == dialog_gen {
+            self.file_dialog_in_flight = false;
+        }
+    }
+
+    /// Opens a native GPUI file dialog to pick `.zip` song archives and imports them into `songs_dir`.
+    pub fn prompt_and_import_songs_zip(&mut self, cx: &mut Context<Self>) {
+        if !matches!(
+            self.router.current_screen,
+            Screen::SongSelectPlay(_) | Screen::SongSelectEditor(_)
+        ) {
             return;
         }
+        let Some((dialog_gen, screen_gen)) = self.begin_file_dialog() else {
+            return;
+        };
 
-        let _ = self.router.import_songs_from_zips(&paths);
-        self.sync_song_select_preview();
-        cx.notify();
+        let paths_rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Import Song Package ZIP".into()),
+        });
+
+        cx.spawn(async move |this, cx| {
+            let selected = match paths_rx.await {
+                Ok(Ok(Some(paths))) if !paths.is_empty() => Some(paths),
+                _ => None,
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.finish_file_dialog(dialog_gen);
+                if this.router.screen_generation != screen_gen {
+                    return;
+                }
+                if !matches!(
+                    this.router.current_screen,
+                    Screen::SongSelectPlay(_) | Screen::SongSelectEditor(_)
+                ) {
+                    return;
+                }
+                let Some(paths) = selected else {
+                    return;
+                };
+                let _ = this.router.import_songs_from_zips(&paths);
+                this.sync_song_select_preview();
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Starts gameplay with the given song entry.
@@ -519,7 +585,7 @@ impl AppView {
                 } else {
                     screen.status_message = format!("Opened {}", path.display());
                 }
-                self.router.current_screen = Screen::Editor(screen);
+                self.router.set_screen(Screen::Editor(screen));
                 self.apply_audio_settings();
                 cx.notify();
             }
@@ -530,8 +596,8 @@ impl AppView {
                     let msg = format!("Failed to open {}: {}", path.display(), err);
                     self.audio_engine.unload_song();
                     self.editor_audio_buffer = None;
-                    self.router.current_screen =
-                        Screen::Editor(fallback_empty_editor_state(msg));
+                    self.router
+                        .set_screen(Screen::Editor(fallback_empty_editor_state(msg)));
                 }
                 cx.notify();
             }
@@ -604,7 +670,7 @@ impl AppView {
 
         self.held_lanes.clear();
         self.recorded_hit_offsets.clear();
-        self.router.current_screen = Screen::Gameplay(gameplay_screen);
+        self.router.set_screen(Screen::Gameplay(gameplay_screen));
         self.apply_audio_settings();
         self.audio_engine.set_playback_rate(1.0);
         self.simulation_base_time_ms = start_time_ms;
@@ -646,7 +712,7 @@ impl AppView {
             self.audio_engine.unload_song();
         }
 
-        self.router.current_screen = Screen::Editor(ctx.editor_screen);
+        self.router.set_screen(Screen::Editor(ctx.editor_screen));
         self.apply_audio_settings();
         cx.notify();
     }

@@ -1,7 +1,7 @@
 //! Permissive multi-format audio decoders and format auto-detection dispatcher.
 //!
 //! Supports WAV (via `hound`), MP3 (via `minimp3`), FLAC (via `claxon`),
-//! and OGG Vorbis (via `lewton` and `ogg`).
+//! and OGG Vorbis (via `lewton`).
 //! All dependencies are 100% permissively licensed (Apache-2.0 / MIT / BSD compatible).
 
 pub mod flac;

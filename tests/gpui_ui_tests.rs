@@ -12,7 +12,8 @@ use emmg::ui::app::{AppView, Screen};
 use emmg::ui::canvas::JudgmentSplashAnimation;
 use emmg::ui::editor_view::{
     fallback_empty_editor_state, handle_editor_key_down, probe_chart_source_path,
-    request_exit_to_song_select, save_editor_chart, stop_editor_playback, toggle_editor_playback,
+    request_exit_to_song_select, save_editor_chart, save_editor_chart_and_proceed,
+    stop_editor_playback, toggle_editor_playback,
     PendingEditorAction,
 };
 use emmg::ui::screens::editor::{
@@ -1844,6 +1845,248 @@ async fn test_gpui_editor_copy_cut_paste_shortcuts(cx: &mut TestAppContext) {
             assert!(pasted
                 .iter()
                 .any(|n| n.lane == 3 && (n.time_ms - 3500.0).abs() < 1e-3));
+        })
+        .unwrap();
+}
+
+#[gpui::test]
+async fn test_gpui_editor_native_save_as_and_cancel(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let songs_dir = temp.path().join("songs");
+    std::fs::create_dir_all(&songs_dir).unwrap();
+
+    let save_target = temp.path().join("saved_via_gpui.json");
+    let window = cx.add_window(|_, cx| AppView::new(songs_dir, cx));
+    let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
+
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            let chart = Chart {
+                schema_version: "1.0.0".to_string(),
+                metadata: SongMetadata {
+                    title: "GPUI Native Save".to_string(),
+                    artist: "Artist".to_string(),
+                    charter: "Charter".to_string(),
+                    source: None,
+                    bpm: 120.0,
+                    audio_file: "audio.wav".to_string(),
+                    jacket_file: "jacket.png".to_string(),
+                    preview_start_ms: 0.0,
+                    preview_duration_ms: 10000.0,
+                    song_offset_ms: 0.0,
+                    difficulty_name: "Normal".to_string(),
+                    difficulty_level: 5,
+                    mode: "4K".to_string(),
+                },
+                timing_points: vec![TimingPoint {
+                    time_ms: 0.0,
+                    bpm: 120.0,
+                    time_signature: (4, 4),
+                    scroll_speed: 1.0,
+                }],
+                notes: vec![Note {
+                    id: 1,
+                    lane: 0,
+                    time_ms: 500.0,
+                    note_type: NoteType::Tap,
+                    sound_effect: None,
+                }],
+            };
+            view.router.goto_editor(chart);
+            if let Screen::Editor(ref mut screen) = view.router.current_screen {
+                screen.editor_state.is_dirty = true;
+            }
+            // Trigger async GPUI native Save As dialog.
+            let immediate = save_editor_chart(view, true, cx);
+            assert!(!immediate, "Save As should open an async GPUI save dialog");
+        })
+        .unwrap();
+
+    let target_clone = save_target.clone();
+    visual_cx.simulate_new_path_selection(move |_dir| Some(target_clone));
+    visual_cx.run_until_parked();
+
+    assert!(save_target.exists(), "Chart file must be written to selected GPUI save path");
+    window
+        .update(&mut visual_cx, |view, _, _| {
+            let Screen::Editor(ref screen) = view.router.current_screen else {
+                panic!("expected Screen::Editor");
+            };
+            assert!(!screen.editor_state.is_dirty);
+            assert_eq!(screen.editor_state.source_path.as_deref(), Some(save_target.as_path()));
+            assert!(screen.status_message.contains("saved_via_gpui.json"));
+        })
+        .unwrap();
+
+    // Verify cancelling a Save As prompt leaves state intact and does not panic.
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            if let Screen::Editor(ref mut screen) = view.router.current_screen {
+                screen.editor_state.is_dirty = true;
+            }
+            let immediate = save_editor_chart(view, true, cx);
+            assert!(!immediate);
+        })
+        .unwrap();
+
+    visual_cx.simulate_new_path_selection(|_dir| None);
+    visual_cx.run_until_parked();
+
+    window
+        .update(&mut visual_cx, |view, _, _| {
+            let Screen::Editor(ref screen) = view.router.current_screen else {
+                panic!("expected Screen::Editor");
+            };
+            assert!(screen.editor_state.is_dirty, "Cancelling Save As must preserve dirty state");
+            assert!(!view.file_dialog_in_flight);
+        })
+        .unwrap();
+
+    // Verify stale Save As callback is ignored if user navigates away while dialog is open.
+    let stale_target = temp.path().join("should_not_be_written.json");
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            let immediate = save_editor_chart(view, true, cx);
+            assert!(!immediate);
+            assert!(view.file_dialog_in_flight);
+            // Concurrent Save As while a dialog is already in flight must be ignored.
+            assert!(!save_editor_chart(view, true, cx));
+            // Navigate away from the editor before the dialog completes.
+            view.router.goto_title();
+        })
+        .unwrap();
+
+    let stale_clone = stale_target.clone();
+    visual_cx.simulate_new_path_selection(move |_dir| Some(stale_clone));
+    visual_cx.run_until_parked();
+
+    assert!(
+        !stale_target.exists(),
+        "Stale Save As callback must not write after leaving Screen::Editor"
+    );
+    window
+        .update(&mut visual_cx, |view, _, _| {
+            assert!(matches!(view.router.current_screen, Screen::Title));
+            assert!(!view.file_dialog_in_flight);
+        })
+        .unwrap();
+
+    // Verify Save As re-validates chart on async completion if chart became invalid while dialog was open.
+    let invalid_target = temp.path().join("invalid_chart.json");
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            let chart = Chart {
+                schema_version: "1.0.0".to_string(),
+                metadata: SongMetadata {
+                    title: "Revalidate Test".to_string(),
+                    artist: "Artist".to_string(),
+                    charter: "Charter".to_string(),
+                    source: None,
+                    bpm: 120.0,
+                    audio_file: "audio.wav".to_string(),
+                    jacket_file: "jacket.png".to_string(),
+                    preview_start_ms: 0.0,
+                    preview_duration_ms: 10000.0,
+                    song_offset_ms: 0.0,
+                    difficulty_name: "Normal".to_string(),
+                    difficulty_level: 5,
+                    mode: "4K".to_string(),
+                },
+                timing_points: vec![TimingPoint {
+                    time_ms: 0.0,
+                    bpm: 120.0,
+                    time_signature: (4, 4),
+                    scroll_speed: 1.0,
+                }],
+                notes: vec![Note {
+                    id: 1,
+                    lane: 0,
+                    time_ms: 500.0,
+                    note_type: NoteType::Tap,
+                    sound_effect: None,
+                }],
+            };
+            view.router.goto_editor(chart);
+            assert!(!save_editor_chart(view, true, cx));
+            // Corrupt chart while dialog is open (negative BPM fails Chart::validate).
+            if let Screen::Editor(ref mut screen) = view.router.current_screen {
+                screen.editor_state.chart.timing_points[0].bpm = -10.0;
+            }
+        })
+        .unwrap();
+
+    let invalid_clone = invalid_target.clone();
+    visual_cx.simulate_new_path_selection(move |_dir| Some(invalid_clone));
+    visual_cx.run_until_parked();
+
+    assert!(
+        !invalid_target.exists(),
+        "Save As must re-validate and refuse to write a chart that became invalid"
+    );
+    window
+        .update(&mut visual_cx, |view, _, _| {
+            let Screen::Editor(ref screen) = view.router.current_screen else {
+                panic!("expected Screen::Editor");
+            };
+            assert!(screen.status_message.starts_with("Cannot save invalid chart:"));
+            assert!(!view.file_dialog_in_flight);
+        })
+        .unwrap();
+
+    // Verify Unsaved Changes "Save & Proceed" with source_path == None:
+    // 1) Cancelling save dialog dismisses modal and stays in Editor.
+    // 2) Confirming save path writes chart and executes pending ExitToSongSelect.
+    let proceed_target = temp.path().join("save_and_proceed.json");
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            if let Screen::Editor(ref mut screen) = view.router.current_screen {
+                screen.editor_state.chart.timing_points[0].bpm = 120.0;
+                screen.editor_state.source_path = None;
+                screen.editor_state.is_dirty = true;
+            }
+            request_exit_to_song_select(view, cx);
+            assert_eq!(
+                view.editor_pending_action,
+                Some(PendingEditorAction::ExitToSongSelect)
+            );
+            save_editor_chart_and_proceed(view, cx);
+            assert!(view.file_dialog_in_flight);
+        })
+        .unwrap();
+
+    visual_cx.simulate_new_path_selection(|_dir| None);
+    visual_cx.run_until_parked();
+
+    window
+        .update(&mut visual_cx, |view, _, cx| {
+            let Screen::Editor(ref screen) = view.router.current_screen else {
+                panic!("Cancelling Save & Proceed must keep user in Screen::Editor");
+            };
+            assert!(!screen.unsaved_prompt_open);
+            assert_eq!(view.editor_pending_action, None);
+            assert!(!view.file_dialog_in_flight);
+
+            // Re-open Unsaved Changes modal and confirm save path.
+            request_exit_to_song_select(view, cx);
+            save_editor_chart_and_proceed(view, cx);
+        })
+        .unwrap();
+
+    let proceed_clone = proceed_target.clone();
+    visual_cx.simulate_new_path_selection(move |_dir| Some(proceed_clone));
+    visual_cx.run_until_parked();
+
+    assert!(
+        proceed_target.exists(),
+        "Save & Proceed must write chart before executing pending exit action"
+    );
+    window
+        .update(&mut visual_cx, |view, _, _| {
+            assert!(
+                matches!(view.router.current_screen, Screen::SongSelectEditor(_)),
+                "Save & Proceed must navigate to SongSelectEditor after async save completes"
+            );
+            assert!(!view.file_dialog_in_flight);
         })
         .unwrap();
 }
