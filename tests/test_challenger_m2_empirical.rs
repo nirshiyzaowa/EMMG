@@ -35,7 +35,7 @@ use emmg::audio::decoders::{
 };
 use emmg::audio::engine::AudioEngine;
 use emmg::audio::mixer::{cubic_soft_clip, soft_clip, SfxMixer};
-use parking_lot::Mutex;
+use std::sync::Mutex;
 
 // ============================================================================
 // HELPER: Synthetic WAV Generator with Configurable Channels and Bit Depth
@@ -323,7 +323,7 @@ fn test_sfx_mixer_multithreaded_burst_triggers_under_polyphony() {
             while !stop_clone.load(Ordering::Relaxed) && count < 250 {
                 let pan = if thread_id % 2 == 0 { -0.5 } else { 0.5 };
                 {
-                    let mut m = mixer_clone.lock();
+                    let mut m = mixer_clone.lock().unwrap();
                     m.play_sound(Arc::clone(&sound_clone), 0.8, pan, 44100);
                     assert!(m.active_voice_count() <= 32);
                 }
@@ -337,7 +337,7 @@ fn test_sfx_mixer_multithreaded_burst_triggers_under_polyphony() {
     let mut output_block = vec![0.0f32; 512 * 2];
     for _ in 0..50 {
         {
-            let mut m = mixer.lock();
+            let mut m = mixer.lock().unwrap();
             m.render_block(&mut output_block);
         }
         for &s in &output_block {
@@ -351,7 +351,7 @@ fn test_sfx_mixer_multithreaded_burst_triggers_under_polyphony() {
     }
 
     // Final render
-    let mut m = mixer.lock();
+    let mut m = mixer.lock().unwrap();
     assert!(m.active_voice_count() <= 32);
     m.clear();
     assert_eq!(m.active_voice_count(), 0);

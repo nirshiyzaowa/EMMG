@@ -3,10 +3,9 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use parking_lot::Mutex;
 use rtrb::{Producer, RingBuffer};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream};
@@ -476,12 +475,14 @@ impl AudioEngine {
             let chunk_duration = Duration::from_secs_f64(chunk_frames as f64 / sample_rate as f64);
             while running_clone.load(Ordering::Relaxed) {
                 let is_manual = {
-                    let guard = last_manual_step_clone.lock();
+                    let guard = last_manual_step_clone
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
                     guard.is_some_and(|inst| inst.elapsed() < Duration::from_millis(500))
                 };
                 {
-                    let mut state = state_clone.lock();
-                    let mut consumer = consumer_clone.lock();
+                    let mut state = state_clone.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut consumer = consumer_clone.lock().unwrap_or_else(|e| e.into_inner());
                     while let Ok(cmd) = consumer.pop() {
                         state.process_command(cmd);
                     }
@@ -508,7 +509,10 @@ impl AudioEngine {
 
     /// Sends a command to the audio callback thread via lock-free queue.
     fn send_command(&self, cmd: AudioCommand) {
-        let mut producer = self.command_producer.lock();
+        let mut producer = self
+            .command_producer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Err(e) = producer.push(cmd) {
             log::warn!("Audio command ring buffer full, dropped command: {:?}", e);
         }
@@ -680,12 +684,12 @@ impl AudioEngine {
     /// Step simulation deterministically in headless mode (used for high-speed test harnesses).
     pub fn step_headless(&self, delta_ms: f64) {
         if let Some(ref last_step) = self.headless_last_manual_step {
-            *last_step.lock() = Some(Instant::now());
+            *last_step.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         }
         if let Some(ref state_mutex) = self.headless_state {
-            let mut state = state_mutex.lock();
+            let mut state = state_mutex.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(ref consumer_mutex) = self.headless_consumer {
-                let mut consumer = consumer_mutex.lock();
+                let mut consumer = consumer_mutex.lock().unwrap_or_else(|e| e.into_inner());
                 while let Ok(cmd) = consumer.pop() {
                     state.process_command(cmd);
                 }

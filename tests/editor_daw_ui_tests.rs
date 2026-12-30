@@ -3,7 +3,7 @@
 //! Exercises `emmg::editor::*`, `emmg::ui::*`, `emmg::core::*`, and `emmg::audio::*`
 //! public interfaces headlessly without touching GPUI window loops.
 
-use approx::assert_relative_eq;
+mod common;
 use tempfile::tempdir;
 
 use emmg::audio::buffer::AudioBuffer;
@@ -65,7 +65,7 @@ fn test_daw_tool_switching_hold_drag_forward_and_backward_with_undo_redo() {
 
     assert_eq!(screen.editor_state.chart.notes.len(), 1);
     assert_eq!(screen.editor_state.chart.notes[0].lane, 0);
-    assert_relative_eq!(screen.editor_state.chart.notes[0].time_ms, 500.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.chart.notes[0].time_ms, 500.0, 1e-6);
     assert!(!screen.editor_state.chart.notes[0].is_hold());
     assert!(screen.editor_state.is_dirty);
 
@@ -87,8 +87,8 @@ fn test_daw_tool_switching_hold_drag_forward_and_backward_with_undo_redo() {
         .iter()
         .find(|n| n.lane == 1)
         .expect("forward hold must be created");
-    assert_relative_eq!(forward_hold.time_ms, 1000.0, epsilon = 1e-6);
-    assert_relative_eq!(forward_hold.duration_ms(), 1000.0, epsilon = 1e-6);
+    assert_approx!(forward_hold.time_ms, 1000.0, 1e-6);
+    assert_approx!(forward_hold.duration_ms(), 1000.0, 1e-6);
 
     // Perform a backward (right-to-left) Hold drag [2500 ms -> 1500 ms] on lane 2.
     let lane2_y = metrics.lane_rects[2].y + 10.0;
@@ -107,8 +107,8 @@ fn test_daw_tool_switching_hold_drag_forward_and_backward_with_undo_redo() {
         .iter()
         .find(|n| n.lane == 2)
         .expect("backward hold must be created");
-    assert_relative_eq!(backward_hold.time_ms, 1500.0, epsilon = 1e-6);
-    assert_relative_eq!(backward_hold.duration_ms(), 1000.0, epsilon = 1e-6);
+    assert_approx!(backward_hold.time_ms, 1500.0, 1e-6);
+    assert_approx!(backward_hold.duration_ms(), 1000.0, 1e-6);
 
     // Single-click with HoldNote tool creates a minimum-interval hold on lane 3 at 3000 ms.
     let lane3_y = metrics.lane_rects[3].y + 10.0;
@@ -122,8 +122,8 @@ fn test_daw_tool_switching_hold_drag_forward_and_backward_with_undo_redo() {
         .iter()
         .find(|n| n.lane == 3)
         .expect("single-click hold must be created");
-    assert_relative_eq!(click_hold.time_ms, 3000.0, epsilon = 1e-6);
-    assert_relative_eq!(click_hold.duration_ms(), 500.0, epsilon = 1e-6);
+    assert_approx!(click_hold.time_ms, 3000.0, 1e-6);
+    assert_approx!(click_hold.duration_ms(), 500.0, 1e-6);
 
     assert!(screen.editor_state.chart.validate().is_ok());
 
@@ -195,7 +195,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
         .find(|n| n.id == lane0_tap_id)
         .unwrap();
     assert_eq!(unchanged.lane, 0);
-    assert_relative_eq!(unchanged.time_ms, 500.0, epsilon = 1e-6);
+    assert_approx!(unchanged.time_ms, 500.0, 1e-6);
 
     // Multi-select lane 0 tap (500 ms) and lane 2 tap (1000 ms), verify nudge rejection when one
     // note would collide with lane 1 hold or go out of bounds.
@@ -207,7 +207,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
 
     // Valid atomic nudge (+500 ms) shifts both selected notes cleanly, and undo restores both.
     assert_eq!(screen.nudge_selected_notes(500.0, 0), 2);
-    assert_relative_eq!(
+    assert_approx!(
         screen
             .editor_state
             .chart
@@ -216,10 +216,9 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
             .find(|n| n.id == lane0_tap_id)
             .unwrap()
             .time_ms,
-        1000.0,
-        epsilon = 1e-6
+        1000.0, 1e-6
     );
-    assert_relative_eq!(
+    assert_approx!(
         screen
             .editor_state
             .chart
@@ -228,11 +227,10 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
             .find(|n| n.id == lane2_tap_id)
             .unwrap()
             .time_ms,
-        1500.0,
-        epsilon = 1e-6
+        1500.0, 1e-6
     );
     assert!(screen.editor_state.undo());
-    assert_relative_eq!(
+    assert_approx!(
         screen
             .editor_state
             .chart
@@ -241,8 +239,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
             .find(|n| n.id == lane0_tap_id)
             .unwrap()
             .time_ms,
-        500.0,
-        epsilon = 1e-6
+        500.0, 1e-6
     );
 
     // Pointer-drag ResizeHold tail on lane 1 hold [500, 1000] past lane 1 tap @ 2000 ms -> clamps to 1500 ms duration.
@@ -262,7 +259,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
         .iter()
         .find(|n| n.id == lane1_hold_id)
         .unwrap();
-    assert_relative_eq!(resized_hold.duration_ms(), 1500.0, epsilon = 1e-6);
+    assert_approx!(resized_hold.duration_ms(), 1500.0, 1e-6);
 
     // Inspector hold duration nudge when already touching next note @ 2000 ms cannot grow further,
     // while shrinking by -500 ms reduces duration back to 1000 ms.
@@ -270,7 +267,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
     screen.editor_state.select_note(lane1_hold_id);
     assert_eq!(screen.nudge_selected_hold_duration(500.0), 0);
     assert_eq!(screen.nudge_selected_hold_duration(-500.0), 1);
-    assert_relative_eq!(
+    assert_approx!(
         screen
             .editor_state
             .chart
@@ -279,8 +276,7 @@ fn test_daw_move_nudge_resize_hold_clamping_and_overlap_prevention() {
             .find(|n| n.id == lane1_hold_id)
             .unwrap()
             .duration_ms(),
-        1000.0,
-        epsilon = 1e-6
+        1000.0, 1e-6
     );
     assert!(screen.editor_state.chart.validate().is_ok());
 }
@@ -476,10 +472,9 @@ fn test_daw_timing_point_upsert_resort_delete_and_7k_to_4k_mode_guard() {
     screen.editor_state.cursor_time_ms = 2000.4;
     assert!(screen.upsert_timing_point_at_cursor(160.0, (4, 4), 1.2));
     assert_eq!(screen.editor_state.chart.timing_points.len(), 2);
-    assert_relative_eq!(
+    assert_approx!(
         screen.editor_state.chart.timing_points[1].bpm,
-        160.0,
-        epsilon = 1e-6
+        160.0, 1e-6
     );
 
     screen.editor_state.cursor_time_ms = 5000.0;
@@ -508,16 +503,14 @@ fn test_daw_timing_point_upsert_resort_delete_and_7k_to_4k_mode_guard() {
         scroll_speed: 1.25,
     };
     assert!(screen.update_timing_point_at(2, moved_tp.clone()));
-    assert_relative_eq!(
+    assert_approx!(
         screen.editor_state.chart.timing_points[0].time_ms,
-        0.0,
-        epsilon = 1e-6
+        0.0, 1e-6
     );
     assert_eq!(screen.editor_state.chart.timing_points[1], moved_tp);
-    assert_relative_eq!(
+    assert_approx!(
         screen.editor_state.chart.timing_points[2].time_ms,
-        2000.0,
-        epsilon = 1e-6
+        2000.0, 1e-6
     );
     assert!(screen.editor_state.chart.validate().is_ok());
 
@@ -585,9 +578,9 @@ fn test_daw_layout_metrics_invariants_across_resolutions_and_toggles() {
 
     // Verify exact minimum 960x600 budgets when inspector and waveform are visible.
     let min_open = EditorLayoutMetrics::compute(960.0, 600.0, 4, true, true);
-    assert_relative_eq!(min_open.timeline_subbar.width, 652.0, epsilon = 1e-4);
-    assert_relative_eq!(min_open.ruler_rect.width, 564.0, epsilon = 1e-4);
-    assert_relative_eq!(min_open.lanes_rect.height, 400.0, epsilon = 1e-4);
+    assert_approx!(min_open.timeline_subbar.width, 652.0, 1e-4);
+    assert_approx!(min_open.ruler_rect.width, 564.0, 1e-4);
+    assert_approx!(min_open.lanes_rect.height, 400.0, 1e-4);
 
     // Verify LayoutRect containment/intersection helpers and degenerate window rejection.
     let r1 = LayoutRect::new(10.0, 10.0, 20.0, 20.0);
@@ -603,22 +596,22 @@ fn test_daw_layout_metrics_invariants_across_resolutions_and_toggles() {
 #[test]
 fn test_timeline_viewport_lead_in_zoom_auto_follow_hitsounds_and_musical_formatting() {
     let mut vp = TimelineViewport::default();
-    assert_relative_eq!(vp.scroll_start_ms, -150.0, epsilon = 1e-9);
+    assert_approx!(vp.scroll_start_ms, -150.0, 1e-9);
 
     let origin_x = 148.0_f32;
     for t in [-150.0, 0.0, 461.5, 3250.0, 24000.0] {
         let x = vp.time_to_x(t, origin_x);
         let roundtrip = vp.x_to_time(x, origin_x);
-        assert_relative_eq!(roundtrip, t, epsilon = 1e-3);
+        assert_approx!(roundtrip, t, 1e-3);
     }
 
     // Panning clamps cleanly at -250.0 ms lead-in floor.
     vp.pan_by_ms(-5000.0);
-    assert_relative_eq!(vp.scroll_start_ms, -250.0, epsilon = 1e-9);
+    assert_approx!(vp.scroll_start_ms, -250.0, 1e-9);
     vp.pan_by_px(160.0); // +1000 ms at 1.0x (160 px/sec)
-    assert_relative_eq!(vp.scroll_start_ms, 750.0, epsilon = 1e-3);
+    assert_approx!(vp.scroll_start_ms, 750.0, 1e-3);
     vp.pan_by_px(-5000.0);
-    assert_relative_eq!(vp.scroll_start_ms, -250.0, epsilon = 1e-9);
+    assert_approx!(vp.scroll_start_ms, -250.0, 1e-9);
 
     // Zoom around anchor preserves timestamp under anchor_x.
     vp.scroll_start_ms = 1000.0;
@@ -626,13 +619,13 @@ fn test_timeline_viewport_lead_in_zoom_auto_follow_hitsounds_and_musical_formatt
     let anchor_time_before = vp.x_to_time(anchor_x, origin_x);
     vp.zoom_around_x(2.0, anchor_x, origin_x);
     let anchor_time_after = vp.x_to_time(anchor_x, origin_x);
-    assert_relative_eq!(anchor_time_before, anchor_time_after, epsilon = 1e-3);
+    assert_approx!(anchor_time_before, anchor_time_after, 1e-3);
 
     // Zoom clamping bounds [0.25, 4.0].
     vp.zoom_around_x(99.0, anchor_x, origin_x);
-    assert_relative_eq!(vp.zoom_level, 4.0, epsilon = 1e-6);
+    assert_approx!(vp.zoom_level, 4.0, 1e-6);
     vp.zoom_around_x(0.01, anchor_x, origin_x);
-    assert_relative_eq!(vp.zoom_level, 0.25, epsilon = 1e-6);
+    assert_approx!(vp.zoom_level, 0.25, 1e-6);
 
     // Auto-follow scrolling keeps cursor inside viewport.
     vp = TimelineViewport::new(1.0);
@@ -700,17 +693,17 @@ fn test_timeline_viewport_lead_in_zoom_auto_follow_hitsounds_and_musical_formatt
     screen.editor_state.cursor_time_ms = 2400.0;
     screen.stop_playback();
     assert!(!screen.editor_state.is_playing);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 1000.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 1000.0, 1e-6);
     screen.stop_playback();
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 0.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 0.0, 1e-6);
 
-    assert_relative_eq!(screen.cycle_playback_rate(), 0.75, epsilon = 1e-5);
-    assert_relative_eq!(screen.cycle_playback_rate(), 0.5, epsilon = 1e-5);
-    assert_relative_eq!(screen.cycle_playback_rate(), 1.0, epsilon = 1e-5);
+    assert_approx!(screen.cycle_playback_rate(), 0.75, 1e-5);
+    assert_approx!(screen.cycle_playback_rate(), 0.5, 1e-5);
+    assert_approx!(screen.cycle_playback_rate(), 1.0, 1e-5);
 
     screen.set_grid_division(GridDivision::Quarter);
     screen.step_cursor_by_grid(2);
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 1000.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 1000.0, 1e-6);
 
     screen.cycle_triplet_or_fine_division();
     assert_eq!(
@@ -761,15 +754,15 @@ fn test_daw_waveform_save_reload_roundtrip_and_test_play_bridge() {
     // Launch TestPlayBridge from cursor at 2500 ms (expects 1500 ms pre-roll -> 1000 ms start).
     screen.editor_state.cursor_time_ms = 2500.0;
     let bridge = TestPlayBridge::launch_from_cursor(screen.editor_state.cursor_time_ms);
-    assert_relative_eq!(bridge.start_time_ms(), 1000.0, epsilon = 1e-6);
+    assert_approx!(bridge.start_time_ms(), 1000.0, 1e-6);
 
     let (mut sim_state, start_ms) = screen.editor_state.start_test_play(true);
-    assert_relative_eq!(start_ms, 1000.0, epsilon = 1e-6);
+    assert_approx!(start_ms, 1000.0, 1e-6);
     sim_state.update(2500.0);
     // Editor state, undo stack, and cursor must remain completely untouched after test play.
     assert_eq!(screen.editor_state.chart.notes.len(), 2);
     assert!(screen.editor_state.undo_stack.can_undo());
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 2500.0, epsilon = 1e-6);
+    assert_approx!(screen.editor_state.cursor_time_ms, 2500.0, 1e-6);
 
     // Reload from disk and reset transient view state cleanly.
     let reloaded_state = EditorState::load_from_file(&chart_path).expect("reload saved chart");
@@ -781,11 +774,10 @@ fn test_daw_waveform_save_reload_roundtrip_and_test_play_bridge() {
     screen.unsaved_prompt_open = true;
     screen.reset_transient_view_state();
     assert!(!screen.unsaved_prompt_open);
-    assert_relative_eq!(
+    assert_approx!(
         screen.viewport.scroll_start_ms,
-        TimelineViewport::DEFAULT_SCROLL_START_MS,
-        epsilon = 1e-9
+        TimelineViewport::DEFAULT_SCROLL_START_MS, 1e-9
     );
-    assert_relative_eq!(screen.editor_state.cursor_time_ms, 0.0, epsilon = 1e-9);
+    assert_approx!(screen.editor_state.cursor_time_ms, 0.0, 1e-9);
     assert!(screen.editor_state.selected_note_ids.is_empty());
 }

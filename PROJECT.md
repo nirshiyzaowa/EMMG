@@ -50,7 +50,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 | F4 | Hit Judgment System | Accurate tiered hit windows (Marvelous: ±22.5ms, Great: ±45ms, Good: ±90ms, Bad: ±135ms, Miss) | M1 | ORIGINAL_REQUEST §R1 |
 | F5 | Scoring & Grade System | Standard 1,000,000 point scoring (900k base + 100k combo) with accuracy % and SS..F grades | M1 | ORIGINAL_REQUEST §R1 |
 | F6 | Modular Game Mode Traits | Extensible trait interfaces (`GameMode`, `GameState`, `Playfield`) for game variations | M1 | ORIGINAL_REQUEST §R1 |
-| F7 | Permissive Audio Decoder | Multi-format decoding (WAV via hound, MP3 via minimp3, FLAC via claxon, OGG via lewton/ogg) | M2 | Survey Explorer 1 |
+| F7 | Permissive Audio Decoder | Multi-format decoding (WAV via hound, MP3 via minimp3, FLAC via claxon, OGG via lewton) | M2 | Survey Explorer 1 |
 | F8 | In-Memory Audio Buffer | Interleaved stereo f32 PCM buffer for O(1) random seeking and instant scrubbing | M2 | Survey Explorer 1 |
 | F9 | High-Precision Audio Clock | Atomic sample counter combined with monotonic Instant interpolation and offset calibration | M2 | ORIGINAL_REQUEST §R1 |
 | F10 | Hitsound & Mixer System | Multi-channel real-time SFX playback mixed directly into audio stream | M2 | Survey Explorer 2 |
@@ -107,7 +107,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 - `AppRouter` manages active `Screen` (`Title`, `SongSelectPlay(SongSelectScreen)`, `SongSelectEditor(SongSelectScreen)`, `Gameplay(GameplayScreen)`, `Editor(EditorScreen)`, `Results(ResultsScreen)`) plus `settings_overlay: Option<SettingsScreen>` and ZIP song package importing (`import_songs_from_zip`, `import_songs_from_zips`).
 - `AppRouter::goto_editor_with_song(&mut self, song, source_path, waveform)` initializes the DAW editor with decoded audio waveform and source file tracking.
 - `EditorScreen` (`src/ui/screens/editor.rs`) provides pure-Rust DAW state & geometry (`InspectorTab`, `LayoutRect`, `EditorLayoutMetrics`, `TimelineViewport`, `DragOperation`, `HoverTarget`, pointer hit-testing/drag state machine, musical time formatting, and undoable editing helpers).
-- `src/ui/editor_view.rs` renders the 5-region simplified DAW workspace (Header Transport Bar, Left Tool Rail, Timeline Control Strip + Beat Ruler + Audio Waveform + 4K/7K Lane Tracks, Collapsible Scrollable Right Inspector, Status Bar, and Unsaved Changes confirmation modal) and handles native `rfd` Open/Save/Save As file dialogs and editor shortcuts.
+- `src/ui/editor_view.rs` renders the 5-region simplified DAW workspace (Header Transport Bar, Left Tool Rail, Timeline Control Strip + Beat Ruler + Audio Waveform + 4K/7K Lane Tracks, Collapsible Scrollable Right Inspector, Status Bar, and Unsaved Changes confirmation modal) and handles native GPUI (`prompt_for_paths` / `prompt_for_new_path`) Open/Save/Save As file dialogs and editor shortcuts.
 - `EditorReturnContext` (`src/ui/app.rs`) preserves the `EditorScreen` snapshot (including `UndoStack`, cursor, dirty flag) and decoded `AudioBuffer` across Test Play (`T` / `Shift+T` / `▶ Test`) and `Results` Retry/Exit roundtrips.
 - `src/main.rs` supports `--editor [optional_pkg_chart_id_or_path]` to launch directly into the DAW editor (defaulting to `sample_song/4k_normal`) via `run_app_with_settings`. Dev builds (`cfg!(debug_assertions)`) resolve songs from `cwd/assets/songs`, while release builds use `<app_data_dir>/songs` (auto-created empty if absent; macOS: `~/Library/Application Support/EMMG/songs`, Windows: `%APPDATA%\EMMG\songs`, Linux: `$XDG_DATA_HOME/EMMG/songs` or `~/.local/share/EMMG/songs`). User settings are persisted to `<app_data_dir>/settings.json`.
 - High-framerate rendering calls `window.request_animation_frame()` during gameplay and editor playback.
@@ -166,7 +166,7 @@ EMMG is a modular, high-performance rhythm game and chart editor built in Rust u
 │   │   ├── mod.rs
 │   │   ├── buffer.rs           # In-memory decoded stereo f32 PCM buffer
 │   │   ├── clock.rs            # High-precision audio clock with atomic interpolation
-│   │   ├── decoders/           # Permissive decoders (hound, minimp3, claxon, lewton/ogg)
+│   │   ├── decoders/           # Permissive decoders (hound, minimp3, claxon, lewton)
 │   │   │   ├── mod.rs
 │   │   │   ├── wav.rs
 │   │   │   ├── mp3.rs

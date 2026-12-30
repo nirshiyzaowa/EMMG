@@ -8,7 +8,7 @@ This file defines mandatory operational rules and engineering constraints for **
 - All dependencies in `Cargo.toml` MUST use strictly permissive / compatible licenses listed in `about.toml`:
   - `Apache-2.0`, `MIT`, `BSD-3-Clause`, `BSD-2-Clause`, `ISC`, `Zlib`, `MPL-2.0`, `Unicode-3.0`, `NCSA`, `Apache-2.0 WITH LLVM-exception`, `CC0-1.0`.
 - **Copyleft licenses (GPL, LGPL, AGPL, etc.) are strictly prohibited.**
-- Do NOT introduce `symphonia` or other non-compliant / copyleft-tainted audio crates; keep using the permissive decoder stack (`hound`, `minimp3`, `claxon`, `lewton`, `ogg`).
+- Do NOT introduce `symphonia` or other non-compliant / copyleft-tainted audio crates; keep using the permissive decoder stack (`hound`, `minimp3`, `claxon`, `lewton`).
 - Whenever dependencies are added or updated, verify compliance against `about.toml` (and `cargo about` / `license.html` if applicable) and ensure the license audit tests pass.
 
 ## 2. Architecture & Module Boundaries
